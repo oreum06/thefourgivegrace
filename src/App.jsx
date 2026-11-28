@@ -98,7 +98,9 @@ export default function App() {
 function World({ path, go, profile, setProfile, settings, setSettings, toast, guest, children }) {
   const [roomId, setRoomId] = useState(() => store.get('room') || 'anbang')
   const room = roomById(roomId)
-  const [pos, setPos] = useState(room.start)
+  // 들어올 때 모두 한 자리에 겹치지 않게 시작 위치를 조금씩 흩어 놓음
+  const spawn = (r) => walkable(r, { x: r.start.x + (Math.random() - 0.5) * 0.3, y: r.start.y + (Math.random() - 0.5) * 0.08 })
+  const [pos, setPos] = useState(() => spawn(room))
   const [solo, setSolo] = useState(() => store.get('solo', false))
   const [status, setStatus] = useState('idle') // connecting | live | reconnecting | full | error
   const [peers, setPeers] = useState({})
@@ -278,7 +280,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     const r = roomById(id)
     store.set('room', id)
     setRoomId(id)
-    setPos(r.start)
+    setPos(spawn(r))
     setBubbles({})
   }
 
