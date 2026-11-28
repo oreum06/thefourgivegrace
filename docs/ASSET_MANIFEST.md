@@ -22,6 +22,10 @@
 | avatar-08 | 08_꿈결_같은_봄_시골_소녀.png | 봄 시골 소녀 |
 | avatar-09 | 대화에 첨부된 삽살개 그림 (이미 투명 배경) | 삽살개 — 네 발 강아지라 키를 62%로 그려요 (`scale`) |
 
+### 삽살개 자세 (`sapsal_without_collar.zip`, `sapsal_with_collar.zip`)
+`public/avatars/sapsal/{plain|collar}-{idle|wave|sleep|run|tilt|bow}.webp` — 12장을 모두 같은 틀(1254×1240)로 잘라 자세가 바뀌어도 크기가 그대로예요.
+기본=idle, 걷기=run, 인사=wave, 미소·하트=tilt(고개 갸웃), 산책하자=bow(놀자 자세), 30초 쉬면 sleep. 산책 중에는 collar(목줄) 버전.
+
 TODO(owner): 아바타 최종 이름 확정 · 오려 낸 가장자리 확인(특히 03번 발밑 풀 한 줌이 남아 있어요)
 
 ## 더포 북릿 (`THE_FOUR_4images.zip`)

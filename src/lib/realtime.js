@@ -7,19 +7,24 @@ import { CONFIG } from '../config.js'
 import { backend, getClient } from './backend.js'
 import { validPos } from './validate.js'
 
-export const EMOTE_KINDS = ['wave', 'heart', 'smile', 'tea', 'water', 'fire']
+export const EMOTE_KINDS = ['wave', 'heart', 'smile', 'tea', 'water', 'fire', 'letswalk']
+// 산책: 신청 → 승낙/거절, 끝내기, 함께 다른 공간으로
+export const WALK_TYPES = ['request', 'accept', 'decline', 'end', 'room']
+const okId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64
+const cleanWalk = (p) => (p && WALK_TYPES.includes(p.type) && okId(p.to) ? { type: p.type, room: typeof p.room === 'string' ? p.room.slice(0, 20) : undefined } : null)
 
 export async function joinRoom(opts) {
   return backend.mode === 'live' ? joinLive(opts) : joinLocal(opts)
 }
 
 // 받은 상태 정리 (이상한 값은 버림)
-const sanitizeState = (s) => (s && validPos(s) ? { x: s.x, y: s.y } : null)
+// w: 지금 산책 중인 상대 (양쪽이 서로를 가리킬 때만 목줄을 그려요)
+const sanitizeState = (s) => (s && validPos(s) ? { x: s.x, y: s.y, w: okId(s.w) ? s.w : null } : null)
 
-async function joinLive({ room, me, onPeers, onEvent, onStatus }) {
+async function joinLive({ room, me, onPeers, onEvent, onWalk, onStatus }) {
   const sb = await getClient()
   const id = backend.userId
-  let latest = { x: me.x, y: me.y }
+  let latest = { x: me.x, y: me.y, w: me.w || null }
   let online = {} // id -> { nickname, avatar, at }
   const states = {} // id -> { x, y }
   let ch = null
@@ -79,6 +84,11 @@ async function joinLive({ room, me, onPeers, onEvent, onStatus }) {
       states[payload.id] = s
       flush()
     })
+    c.on('broadcast', { event: 'wk' }, ({ payload }) => {
+      if (!payload || payload.id === id || payload.to !== id || !online[payload.id]) return
+      const w = cleanWalk(payload)
+      if (w) onWalk?.({ from: payload.id, ...w })
+    })
     c.on('broadcast', { event: 'ev' }, ({ payload }) => {
       if (!payload || payload.id === id || !online[payload.id]) return
       if (!EMOTE_KINDS.includes(payload.kind)) return
@@ -104,7 +114,7 @@ async function joinLive({ room, me, onPeers, onEvent, onStatus }) {
   // 위치 보내기: 최대 초당 10번
   let timer = null
   const move = (s) => {
-    latest = { x: s.x, y: s.y }
+    latest = { ...latest, x: s.x, y: s.y }
     if (timer) return
     timer = setTimeout(() => { timer = null; sendState() }, 100)
   }
@@ -128,21 +138,23 @@ async function joinLive({ room, me, onPeers, onEvent, onStatus }) {
   return {
     move,
     emit: (kind) => send('ev', { kind }),
+    walk: (p) => send('wk', p),
+    setWalk: (w) => { latest = { ...latest, w: w || null }; sendState() },
     leave,
     updateProfile: (p) => { me = { ...me, ...p }; if (joined) ch.track({ nickname: me.nickname, avatar: me.avatar, at: online[id]?.at || Date.now() }).catch(() => {}) },
   }
 }
 
-function joinLocal({ room, me, onPeers, onEvent, onStatus }) {
+function joinLocal({ room, me, onPeers, onEvent, onWalk, onStatus }) {
   const id = backend.userId
   const bc = new BroadcastChannel('byeolsai-room-' + room)
   const peers = {}
-  let mine = { nickname: me.nickname, avatar: me.avatar, x: me.x, y: me.y }
+  let mine = { nickname: me.nickname, avatar: me.avatar, x: me.x, y: me.y, w: me.w || null }
   const flush = () => {
     const now = Date.now(), out = {}
     for (const [k, v] of Object.entries(peers)) {
       if (now - v.seen > 6000) delete peers[k] // 유령 정리
-      else out[k] = v.state
+      else out[k] = { ...v.state, w: okId(v.state.w) ? v.state.w : null }
     }
     onPeers(out)
   }
@@ -155,6 +167,7 @@ function joinLocal({ room, me, onPeers, onEvent, onStatus }) {
       flush()
     } else if (data.t === 'bye') { delete peers[data.id]; flush() }
     else if (data.t === 'ev' && EMOTE_KINDS.includes(data.kind) && peers[data.id]) onEvent({ from: data.id, kind: data.kind })
+    else if (data.t === 'wk' && data.to === id && peers[data.id]) { const w = cleanWalk(data); if (w) onWalk?.({ from: data.id, ...w }) }
   }
   bc.postMessage({ t: 'hello', id, state: mine })
   const iv = setInterval(() => { bc.postMessage({ t: 'state', id, state: mine }); flush() }, 2000)
@@ -164,6 +177,8 @@ function joinLocal({ room, me, onPeers, onEvent, onStatus }) {
   return {
     move: (s) => { mine = { ...mine, x: s.x, y: s.y }; bc.postMessage({ t: 'state', id, state: mine }) },
     emit: (kind) => bc.postMessage({ t: 'ev', id, kind }),
+    walk: (p) => bc.postMessage({ t: 'wk', id, ...p }),
+    setWalk: (w) => { mine = { ...mine, w: w || null }; bc.postMessage({ t: 'state', id, state: mine }) },
     leave: () => { bye(); clearInterval(iv); window.removeEventListener('pagehide', bye); bc.close() },
     updateProfile: (p) => { mine = { ...mine, ...p }; bc.postMessage({ t: 'state', id, state: mine }) },
   }

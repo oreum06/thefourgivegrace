@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { avatarById } from '../data/avatars.js'
+import { avatarById, dogPose } from '../data/avatars.js'
 
 const SPEED = 0.34 // 1초에 그림 높이의 34%만큼 걸어감
 
@@ -25,7 +25,7 @@ const shadowVariants = {
 }
 
 export default function Avatar({ room, data, reduceMotion, onSelect }) {
-  const { x, y, avatar, nickname, lines, emote, hopAt, isMe } = data
+  const { id, x, y, avatar, nickname, lines, emote, hopAt, isMe, leashed } = data
   const [prev, setPrev] = useState({ x, y })
   const [walk, setWalk] = useState(null)
   const [facingLeft, setFacingLeft] = useState(false)
@@ -60,9 +60,24 @@ export default function Avatar({ room, data, reduceMotion, onSelect }) {
   const a = avatarById(avatar)
   const tapRef = useRef(null)
 
+  // 삽살개: 30초 동안 가만히 있으면 잠들어요 (움직이거나 말하면 깨요)
+  const [asleep, setAsleep] = useState(false)
+  useEffect(() => {
+    if (!a.dog) return
+    setAsleep(false)
+    const t = setTimeout(() => setAsleep(true), 30000)
+    return () => clearTimeout(t)
+  }, [a.dog, x, y, emote, lines?.length])
+  // 자세: 걷기 → 달리기, 인사 → 손 흔들기, 산책하자 → 놀자 자세, 미소·하트 → 고개 갸웃
+  const EMOTE_POSE = { wave: 'wave', letswalk: 'bow', smile: 'tilt', heart: 'tilt', tea: 'tilt', water: 'tilt', fire: 'tilt' }
+  const pose = walk ? 'run' : emote?.kind && EMOTE_POSE[emote.kind] ? EMOTE_POSE[emote.kind] : asleep ? 'sleep' : 'idle'
+  const src = a.dog ? dogPose(pose, leashed) : a.src
+
   return (
     <motion.div
       className="av-anchor"
+      data-avid={id}
+      data-dog={a.dog ? '1' : undefined}
       initial={false}
       animate={{ left: `${x * 100}%`, top: `${y * 100}%`, scale: depth }}
       transition={walk ? { duration: walk.duration, ease: walk.duration < 0.3 ? 'linear' : [0.33, 0, 0.25, 1] } : { duration: 0 }}
@@ -71,7 +86,7 @@ export default function Avatar({ room, data, reduceMotion, onSelect }) {
       <motion.div className="av-shadow" variants={shadowVariants} animate={mode} />
       {isMe && <div className="av-me-glow" aria-hidden />}
       <motion.div className="av-flip" animate={{ scaleX: facingLeft ? -1 : 1 }} transition={{ type: 'spring', stiffness: 500, damping: 26 }}>
-        <motion.img key={mode} className="av-img" src={a.src} alt="" draggable={false} variants={bodyVariants} animate={mode} />
+        <motion.img key={mode} className="av-img" src={src} alt="" draggable={false} variants={bodyVariants} animate={a.dog && pose === 'sleep' ? 'still' : mode} />
       </motion.div>
       {/* 다른 사람을 누르면 메뉴 (인사·차단·신고) */}
       {!isMe && onSelect && (
@@ -83,7 +98,7 @@ export default function Avatar({ room, data, reduceMotion, onSelect }) {
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect() } }}
         />
       )}
-      <div className={`av-name ${isMe ? 'me' : ''}`}>{isMe ? '나 · ' : ''}{nickname}</div>
+      <div className={`av-name ${isMe ? 'me' : ''}`}>{isMe ? '나 · ' : ''}{nickname}{a.dog && pose === 'sleep' ? ' 💤' : ''}</div>
       {/* 채팅 말풍선: 새 말은 아래에 한 줄씩 */}
       <AnimatePresence>
         {lines?.length > 0 && (

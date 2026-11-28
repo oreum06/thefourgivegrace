@@ -109,7 +109,7 @@ input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent);
 /* ===== 월드 ===== */
 .app { position: relative; width: 100%; height: 100dvh; overflow: hidden; }
 .world { position: absolute; inset: 0; }
-.scene-wrap { position: absolute; inset: 0; overflow: hidden; background: #f3e4dc; }
+.scene-wrap { position: absolute; inset: 0; overflow: hidden; background: #f3e4dc; z-index: 0; isolation: isolate; } /* 아바타가 시트·팝업 위로 올라오지 않게 */
 .scene-blur { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(22px) saturate(1.05) brightness(1.04); }
 .scene { position: absolute; left: 0; top: 0; container-type: size; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; box-shadow: 0 0 40px rgba(110, 80, 70, 0.2); }
 .scene-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -318,3 +318,16 @@ input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent);
 
 /* 책을 펼친 동안에는 음악 버튼을 숨겨 책 버튼과 겹치지 않게 */
 body:has(.viewer) .music-chip { display: none; }
+
+/* ===== 산책 ===== */
+.leash { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1300; pointer-events: none; overflow: visible; }
+.leash-rope { fill: none; stroke: #b8733f; stroke-width: 3.2; stroke-linecap: round; filter: drop-shadow(0 1px 1px rgba(80, 40, 20, 0.35)); }
+.leash-shine { fill: none; stroke: #f2c48e; stroke-width: 1; stroke-linecap: round; stroke-dasharray: 2 5; opacity: 0.9; }
+.walk-pill { margin-right: auto; align-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 62%; background: rgba(255, 248, 230, 0.96); border: 2px solid #f1d58f; border-radius: 18px; padding: 5px 6px 5px 12px; box-shadow: var(--shadow); font-size: 0.8rem; font-weight: 700; color: #6e4a22; line-height: 1.3; }
+.walk-pill .btn.small { min-height: 32px; padding: 3px 11px; font-size: 0.8rem; }
+.walk-pill.pending { background: rgba(255, 252, 247, 0.94); border-color: var(--line); font-weight: 400; color: var(--muted); }
+.walk-ask { text-align: center; }
+.walk-ask .pair { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: 4px 0 10px; }
+.walk-ask .pair img { height: 96px; }
+.walk-ask .pair img.dog { height: 70px; }
+.walk-ask .rope { font-size: 1.4rem; margin-bottom: 26px; }

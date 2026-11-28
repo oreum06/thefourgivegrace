@@ -9,8 +9,13 @@ export const AVATARS = [
   { id: 'avatar-06', name: '별빛 쿠키', src: 'avatars/avatar-06.webp' },
   { id: 'avatar-07', name: '야구 소녀', src: 'avatars/avatar-07.webp' },
   { id: 'avatar-08', name: '봄 시골 소녀', src: 'avatars/avatar-08.webp' },
-  // 네 발 강아지라 서 있는 친구들보다 작게 (scale: 키 비율)
-  { id: 'avatar-09', name: '삽살개', src: 'avatars/avatar-09.webp', scale: 0.62 },
+  // 삽살개: 네 발 강아지라 서 있는 친구들보다 작게 (scale: 키 비율)
+  // 자세 6가지 × 목줄(collar) 있음/없음 — 산책할 때 목줄 버전
+  { id: 'avatar-09', name: '삽살개', src: 'avatars/avatar-09.webp', scale: 0.67, dog: true },
 ]
 export const AVATAR_IDS = AVATARS.map((a) => a.id)
+const DOG_POSES = ['idle', 'wave', 'sleep', 'run', 'tilt', 'bow']
+export const dogPose = (pose, collar) => `avatars/sapsal/${collar ? 'collar' : 'plain'}-${DOG_POSES.includes(pose) ? pose : 'idle'}.webp`
+export const DOG_IMAGES = DOG_POSES.flatMap((p) => [dogPose(p, false), dogPose(p, true)])
+export const isDog = (id) => !!AVATARS.find((a) => a.id === id)?.dog
 export const avatarById = (id) => AVATARS.find((a) => a.id === id) || AVATARS[0]

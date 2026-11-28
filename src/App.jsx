@@ -5,10 +5,10 @@ import Onboarding from './components/Onboarding.jsx'
 import Splash from './components/Splash.jsx'
 import { bgmEnabled, isPlaying, onMusicChange, setBgm, startBgmOnFirstTouch, stopAll } from './lib/titleMusic.js'
 import { BookViewer, StoryPage, TheFourList } from './components/TheFour.jsx'
-import { AdminPage, ChatInput, ChatSheet, MePage, PeerMenu } from './components/Panels.jsx'
+import { AdminPage, ChatInput, ChatSheet, MePage, PeerMenu, Sheet } from './components/Panels.jsx'
 import { CONFIG } from './config.js'
 import { roomById, walkable } from './data/rooms.js'
-import { AVATAR_IDS } from './data/avatars.js'
+import { AVATAR_IDS, DOG_IMAGES, avatarById, isDog } from './data/avatars.js'
 import { backend } from './lib/backend.js'
 import { joinRoom } from './lib/realtime.js'
 import { store } from './lib/store.js'
@@ -35,6 +35,7 @@ const EMOTES = {
   tea: { text: '차 한잔 하실래요? ☕', emoji: '☕' },
   water: { text: '꽃아 무럭무럭 🌱', emoji: '🌸' },
   fire: { text: '따뜻하다… 🔥', emoji: '✨' },
+  letswalk: { text: '산책하자! 🐾', emoji: '🐾', hop: true }, // 삽살개 전용
 }
 const CAT = [
   { text: '냐옹~ 💤', sound: 'cat-meow' },
@@ -193,9 +194,9 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     }), BUBBLE_MS)
   }, [])
   // 감정 표현: 채팅과 따로, 짧게
-  const sayEmote = useCallback((id, text) => {
+  const sayEmote = useCallback((id, text, kind) => {
     const key = Math.random()
-    setEmoteBubbles((b) => ({ ...b, [id]: { key, text } }))
+    setEmoteBubbles((b) => ({ ...b, [id]: { key, text, kind } }))
     setTimeout(() => setEmoteBubbles((b) => (b[id]?.key === key ? { ...b, [id]: undefined } : b)), 3000)
   }, [])
   const burst = useCallback((id, emoji) => {
@@ -209,7 +210,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   const showEmote = useCallback((id, kind) => {
     const e = EMOTES[kind]
     if (!e || blockedRef.current.has(id)) return
-    sayEmote(id, e.text)
+    sayEmote(id, e.text, kind)
     burst(id, e.emoji)
     if (e.hop) setHops((h) => ({ ...h, [id]: Date.now() }))
   }, [sayEmote, burst])
@@ -221,6 +222,74 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     net.current?.emit(kind)
   }, [showEmote])
 
+  // ---------- 산책 (사람 ↔ 삽살개) ----------
+  // walk: { role: 'human' | 'dog', with: 상대 id, nickname }
+  const iAmDog = isDog(profile?.avatar)
+  const [walk, setWalkState] = useState(null)
+  const [walkAsk, setWalkAsk] = useState(null) // 강아지가 받은 신청 { from, nickname }
+  const [walkPending, setWalkPending] = useState(null) // 사람이 보낸 신청 { to, nickname }
+  const walkRef = useRef(walk)
+  const walkPendingRef = useRef(walkPending)
+  useEffect(() => { walkRef.current = walk; walkPendingRef.current = walkPending })
+  const setWalk = useCallback((w) => { walkRef.current = w; setWalkState(w); net.current?.setWalk(w?.with || null) }, [])
+  const nickOf = (id) => peersRef.current[id]?.nickname || '이웃'
+
+  const requestWalk = (peer) => {
+    if (walkRef.current) return toast('지금은 산책 중이에요.')
+    net.current?.walk({ type: 'request', to: peer.id })
+    const pend = { to: peer.id, nickname: peer.nickname, at: Date.now() }
+    setWalkPending(pend)
+    setTimeout(() => setWalkPending((p) => {
+      if (p?.at !== pend.at) return p
+      toast(`${peer.nickname}님이 지금은 대답이 없어요. 나중에 다시 신청해 보세요.`)
+      return null
+    }), 30000)
+  }
+  const answerWalk = (yes) => {
+    const ask = walkAsk
+    setWalkAsk(null)
+    if (!ask) return
+    net.current?.walk({ type: yes ? 'accept' : 'decline', to: ask.from })
+    if (yes) { setWalk({ role: 'dog', with: ask.from, nickname: ask.nickname }); toast(`🐾 산책 시작! ${ask.nickname}님을 따라가요`) }
+  }
+  const endWalk = (quiet) => {
+    const w = walkRef.current
+    if (!w) return
+    net.current?.walk({ type: 'end', to: w.with })
+    setWalk(null)
+    if (!quiet) toast('산책을 마쳤어요. 즐거웠어요! 🐾')
+  }
+  // 상대에게서 온 산책 소식
+  const onWalkEvent = useRef(null)
+  onWalkEvent.current = ({ from, type, room: toRoom }) => {
+    if (blockedRef.current.has(from)) return
+    const w = walkRef.current
+    if (type === 'request') {
+      if (!iAmDog || w || walkAsk || solo) { net.current?.walk({ type: 'decline', to: from }); return }
+      setWalkAsk({ from, nickname: nickOf(from), at: Date.now() })
+    } else if (type === 'accept' && walkPendingRef.current?.to === from) {
+      setWalkPending(null)
+      setWalk({ role: 'human', with: from, nickname: nickOf(from) })
+      toast(`🦮 ${nickOf(from)}와(과) 산책을 시작해요! 천천히 걸어 보세요`)
+    } else if (type === 'decline' && walkPendingRef.current?.to === from) {
+      setWalkPending(null)
+      toast(`${nickOf(from)}님은 지금은 쉬고 싶대요. 다음에 또 가요!`)
+    } else if (type === 'end' && !w) {
+      setWalkAsk((ask) => (ask?.from === from ? null : ask)) // 신청을 취소했어요
+    } else if (type === 'end' && w?.with === from) {
+      setWalk(null)
+      toast(`${w.nickname}님이 산책을 마쳤어요. 즐거웠어요! 🐾`)
+    } else if (type === 'room' && w?.with === from && w.role === 'dog' && toRoom) {
+      changeRoomRef.current?.(toRoom) // 사람이 다른 공간으로 가면 강아지도 따라가요
+    }
+  }
+  // 받은 신청은 30초 지나면 정중히 넘김
+  useEffect(() => {
+    if (!walkAsk) return
+    const t = setTimeout(() => { net.current?.walk({ type: 'decline', to: walkAsk.from }); setWalkAsk(null) }, 30000)
+    return () => clearTimeout(t)
+  }, [walkAsk])
+
   // ---------- 공간 입장 / 퇴장 ----------
   const together = ready && !solo && !guest
   useEffect(() => {
@@ -230,9 +299,10 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     ;(async () => {
       conn = await joinRoom({
         room: roomId,
-        me: { nickname: profile.nickname, avatar: profile.avatar, ...posRef.current },
+        me: { nickname: profile.nickname, avatar: profile.avatar, ...posRef.current, w: walkRef.current?.with },
         onPeers: (list) => alive && setPeers(list),
         onEvent: ({ from, kind }) => alive && showEmote(from, kind),
+        onWalk: (e) => alive && onWalkEvent.current?.(e),
         onStatus: (s) => {
           if (!alive) return
           setStatus(s)
@@ -294,6 +364,44 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     setPos(p)
     net.current?.move(p)
   }, [])
+  // 내가 직접 움직일 때: 산책 중인 강아지는 사람을 따라가요
+  const lastLeashTip = useRef(0)
+  const userMove = useCallback((p) => {
+    if (walkRef.current?.role === 'dog') {
+      if (Date.now() - lastLeashTip.current > 4000) { lastLeashTip.current = Date.now(); toast(`산책 중에는 ${walkRef.current.nickname}님을 따라가요. 그만하려면 '산책 그만하기'`) }
+      return
+    }
+    moveTo(p)
+  }, [moveTo, toast])
+
+  // 강아지: 산책 상대(사람)의 뒤를 졸졸 따라감 — 내 위치는 내가 정해서 알림
+  const partner = walk ? peers[walk.with] : null
+  useEffect(() => {
+    if (walk?.role !== 'dog' || !partner) return
+    const r = roomById(roomRef.current)
+    const k = r.w / r.h // 가로 비율 보정 (그림 높이 기준 거리)
+    const me = posRef.current
+    let vx = (me.x - partner.x) * k, vy = (me.y - partner.y) * 0.35 // 앞뒤보다 옆으로 나란히
+    const dist = Math.hypot(vx, vy)
+    const GAP = 0.11
+    if (dist < GAP + 0.02) return
+    if (dist < 0.001) { vx = -1; vy = 0 }
+    const len = Math.hypot(vx, vy) || 1
+    moveTo(walkable(r, { x: partner.x + (vx / len) * GAP / k, y: partner.y + (vy / len) * GAP }))
+  }, [walk?.role, partner?.x, partner?.y]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 상대가 12초 넘게 안 보이면 (연결 끊김·나감) 산책 끝
+  const partnerHere = !!partner
+  useEffect(() => {
+    if (!walk || partnerHere) return
+    const t = setTimeout(() => { if (walkRef.current) { setWalk(null); toast('산책 친구와 연결이 끊겨서 산책을 마쳤어요.') } }, 12000)
+    return () => clearTimeout(t)
+  }, [walk, partnerHere, setWalk, toast])
+  // 혼자 머무르기로 바꾸면 산책 끝
+  useEffect(() => { if (solo && walkRef.current) endWalk(true) }, [solo]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 삽살개 자세 그림 미리 불러오기
+  const dogAround = iAmDog || Object.values(peers).some((p) => isDog(p.avatar))
+  useEffect(() => { if (dogAround) DOG_IMAGES.forEach((src) => { new Image().src = src }) }, [dogAround])
 
   // 키보드: 방향키 / WASD (입력창에 있을 때는 무시)
   useEffect(() => {
@@ -310,7 +418,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
       const r = roomById(roomRef.current)
       const step = 0.34 * 0.11 // 그림 높이 기준
       const p = posRef.current
-      moveTo(walkable(r, { x: p.x + (dx / len) * step * (r.h / r.w), y: p.y + (dy / len) * step }))
+      userMove(walkable(r, { x: p.x + (dx / len) * step * (r.h / r.w), y: p.y + (dy / len) * step }))
     }
     const down = (e) => {
       if (!map[e.code] || typing() || document.querySelector('[role="dialog"]')) return
@@ -322,20 +430,30 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); clearInterval(iv) }
-  }, [guest, moveTo])
+  }, [guest, userMove])
 
+  const changeRoomRef = useRef(null)
   const changeRoom = (id) => {
+    const w = walkRef.current
+    // 사람이 다른 공간으로 가면 산책 중인 강아지에게 알려서 함께 가요
+    if (w?.role === 'human') net.current?.walk({ type: 'room', to: w.with, room: id })
     const r = roomById(id)
     store.set('room', id)
     setRoomId(id)
     setPos(spawn(r))
     setBubbles({})
   }
+  changeRoomRef.current = changeRoom
+  const tryChangeRoom = (id) => {
+    if (walkRef.current?.role === 'dog') return toast(`산책 중에는 ${walkRef.current.nickname}님을 따라가요.`)
+    changeRoom(id)
+  }
 
   const onSpot = (s) => {
-    moveTo(walkable(room, s.stand))
+    const leashedDog = walkRef.current?.role === 'dog'
+    if (!leashedDog) moveTo(walkable(room, s.stand))
     if (s.action === 'the-four') { setViewer('table'); return }
-    if (s.action.startsWith('go:')) { setTimeout(() => changeRoom(s.action.slice(3)), 450); return }
+    if (s.action.startsWith('go:')) { if (leashedDog) tryChangeRoom(); else setTimeout(() => changeRoom(s.action.slice(3)), 450); return }
     if (s.action === 'cat') {
       const c = CAT[Math.floor(Math.random() * CAT.length)]
       playSfx(c.sound)
@@ -350,6 +468,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   const onBlock = async (peer) => {
     try {
       await backend.block(peer)
+      if (walkRef.current?.with === peer.id) endWalk(true)
       setBlocks((b) => [{ id: peer.id, nickname: peer.nickname }, ...b.filter((x) => x.id !== peer.id)])
       toast('이 사용자의 아바타와 메시지, 감정 표현을 숨겼어요.')
     } catch (e) { toast(e.message) }
@@ -359,12 +478,20 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   }
 
   // ---------- 화면에 그릴 사람들 ----------
-  const avatars = guest ? [] : [
-    { id: backend.userId || 'me', isMe: true, ...pos, avatar: profile.avatar, nickname: profile.nickname, lines: bubbles[backend.userId], emote: emoteBubbles[backend.userId], hopAt: hops[backend.userId] },
+  const avatarsRaw = guest ? [] : [
+    { id: backend.userId || 'me', isMe: true, ...pos, w: walk?.with || null, avatar: profile.avatar, nickname: profile.nickname, lines: bubbles[backend.userId], emote: emoteBubbles[backend.userId], hopAt: hops[backend.userId] },
     ...Object.entries(peers)
       .filter(([id]) => !blockedIds.has(id))
       .map(([id, p]) => ({ id, ...p, lines: bubbles[id], emote: emoteBubbles[id], hopAt: hops[id] })),
   ]
+  // 목줄: 사람과 강아지가 서로를 산책 상대로 가리킬 때만 (한쪽이 꾸며 낼 수 없게)
+  const byId = Object.fromEntries(avatarsRaw.map((a) => [a.id, a]))
+  const leashKey = avatarsRaw
+    .filter((h) => !isDog(h.avatar) && h.w && byId[h.w] && isDog(byId[h.w].avatar) && byId[h.w].w === h.id)
+    .map((h) => h.id + '>' + h.w).join(',')
+  const leashes = useMemo(() => (leashKey ? leashKey.split(',').map((k) => { const [human, dog] = k.split('>'); return { human, dog } }) : []), [leashKey])
+  const leashedDogs = new Set(leashes.map((l) => l.dog))
+  const avatars = avatarsRaw.map((a) => (leashedDogs.has(a.id) ? { ...a, leashed: true } : a))
   const visibleMessages = messages.filter((m) => !blockedIds.has(m.author_id))
   const visiblePeers = Object.fromEntries(Object.entries(peers).filter(([id]) => !blockedIds.has(id)))
   const count = Object.keys(visiblePeers).length + 1
@@ -384,7 +511,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
       {!guest && (
         <div className="world" aria-hidden={tab !== 'home'}>
           <Scene
-            room={room} avatars={avatars} myPos={pos} onMove={moveTo} onSpot={onSpot}
+            room={room} avatars={avatars} myPos={pos} onMove={userMove} onSpot={onSpot} leashes={leashes}
             onSelectPeer={(p) => setPeerMenu(p)} effects={effects} objBubble={objBubble}
             reduceMotion={settings.reduceMotion} bottomGap={150}
           />
@@ -396,7 +523,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
             <div className="hud-right">
               <span className={`status ${statusChip.cls}`}>{statusChip.cls === 'live' && <i />}{statusChip.text}</span>
               {statusChip.cls === 'warn' && <button className="btn small" onClick={() => { setSolo(true); store.set('solo', true) }}>혼자 머무르기</button>}
-              <button className="btn small" onClick={() => changeRoom(roomId === 'anbang' ? 'madang' : 'anbang')}>
+              <button className="btn small" onClick={() => tryChangeRoom(roomId === 'anbang' ? 'madang' : 'anbang')}>
                 {roomId === 'anbang' ? '🌷 마당으로' : '🏠 안방으로'}
               </button>
             </div>
@@ -404,12 +531,25 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
 
           <div className="controls">
             <div className="emotes" role="group" aria-label="감정 표현">
-              {Object.keys(visiblePeers).length === 0 && !solo && status === 'live' && (
+              {walk && (
+                <div className="walk-pill" role="status">
+                  <span>{walk.role === 'dog' ? `🐾 ${walk.nickname}님과 산책 중` : `🦮 ${walk.nickname}와(과) 산책 중`}</span>
+                  <button className="btn small" onClick={() => endWalk()}>산책 그만하기</button>
+                </div>
+              )}
+              {!walk && walkPending && (
+                <div className="walk-pill pending" role="status">
+                  <span>🦮 {walkPending.nickname}님의 대답을 기다리는 중…</span>
+                  <button className="btn small ghost" onClick={() => { net.current?.walk({ type: 'end', to: walkPending.to }); setWalkPending(null) }}>취소</button>
+                </div>
+              )}
+              {!walk && !walkPending && Object.keys(visiblePeers).length === 0 && !solo && status === 'live' && (
                 <p className="quiet-note">지금은 조용한 {room.name}이에요. 천천히 둘러보세요.</p>
               )}
               <button className="emote-btn" onClick={() => emote('wave')} aria-label="손 흔들기">👋<span>인사</span></button>
               <button className="emote-btn" onClick={() => emote('heart')} aria-label="하트">💗<span>하트</span></button>
               <button className="emote-btn" onClick={() => emote('smile')} aria-label="미소">😊<span>미소</span></button>
+              {iAmDog && <button className="emote-btn" onClick={() => emote('letswalk')} aria-label="산책하자">🐾<span>산책하자</span></button>}
             </div>
             {!solo && CONFIG.socialEnabled ? (
               <ChatInput
@@ -468,8 +608,32 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
             onTogether={() => { setSolo(false); store.set('solo', false) }}
           />
         )}
+        {walkAsk && (
+          <Sheet key="walkask" title="산책 신청 🦮" onClose={() => answerWalk(false)}>
+            <div className="walk-ask">
+              <div className="pair" aria-hidden>
+                <img src={avatarById(peers[walkAsk.from]?.avatar).src} alt="" />
+                <span className="rope">〰️</span>
+                <img className="dog" src="avatars/sapsal/collar-bow.webp" alt="" />
+              </div>
+              <p><b>{walkAsk.nickname}</b>님이 함께 산책하자고 해요!</p>
+              <p className="small muted">같이 가면 목줄을 하고 {walkAsk.nickname}님을 따라다녀요. 언제든 '산책 그만하기'를 누를 수 있어요.</p>
+              <div className="row2">
+                <button className="btn" onClick={() => answerWalk(false)}>다음에요</button>
+                <button className="btn primary" onClick={() => answerWalk(true)}>같이 갈래요 🐾</button>
+              </div>
+            </div>
+          </Sheet>
+        )}
         {peerMenu && (
           <PeerMenu key="peer" peer={peerMenu} toast={toast} onClose={() => setPeerMenu(null)} onBlock={onBlock}
+            walk={tab === 'home' && !solo && !iAmDog && isDog(peerMenu.avatar) && visiblePeers[peerMenu.id] ? (
+              walk?.with === peerMenu.id ? { label: '산책 그만하기', onClick: () => endWalk() }
+                : walk ? { label: '지금은 다른 친구와 산책 중이에요', disabled: true }
+                  : walkPending?.to === peerMenu.id ? { label: '대답을 기다리는 중…', disabled: true }
+                    : visiblePeers[peerMenu.id].w ? { label: '지금은 다른 친구와 산책 중이에요', disabled: true }
+                      : { label: '🦮 산책 신청하기', onClick: () => requestWalk(peerMenu) }
+            ) : null}
             onWave={tab === 'home' && !solo ? () => emote('wave') : null} />
         )}
       </AnimatePresence>

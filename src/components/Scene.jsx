@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Avatar from './Avatar.jsx'
+import Leash from './Leash.jsx'
 import { walkable } from '../data/rooms.js'
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -22,7 +23,7 @@ function useLayout(room, bottomGap) {
   return { vp, avail, sw: room.w * scale, sh: room.h * scale }
 }
 
-export default function Scene({ room, avatars, myPos, onMove, onSpot, onSelectPeer, effects, objBubble, reduceMotion, bottomGap, dim }) {
+export default function Scene({ room, avatars, myPos, onMove, onSpot, onSelectPeer, effects, objBubble, reduceMotion, bottomGap, dim, leashes = [] }) {
   const { vp, avail, sw, sh } = useLayout(room, bottomGap)
   const sceneRef = useRef(null)
   const [marks, setMarks] = useState([])
@@ -92,6 +93,8 @@ export default function Scene({ room, avatars, myPos, onMove, onSpot, onSelectPe
         {avatars.map((a) => (
           <Avatar key={a.id} room={room} data={a} reduceMotion={reduceMotion} onSelect={a.isMe ? null : () => onSelectPeer(a)} />
         ))}
+
+        <Leash pairs={leashes} sceneRef={sceneRef} />
 
         <AnimatePresence>
           {marks.map((m) => (

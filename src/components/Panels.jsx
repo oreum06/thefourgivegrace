@@ -118,7 +118,7 @@ const CATEGORIES = [
   ['harassment', '괴롭힘'], ['abuse', '부적절한 표현'], ['privacy', '개인정보'],
   ['spam', '스팸'], ['coercion', '신앙 강요'], ['other', '기타'],
 ]
-export function PeerMenu({ peer, onClose, onWave, onBlock, toast }) {
+export function PeerMenu({ peer, onClose, onWave, onBlock, toast, walk }) {
   const [mode, setMode] = useState('menu')
   const [cat, setCat] = useState(null)
   const [detail, setDetail] = useState('')
@@ -139,6 +139,7 @@ export function PeerMenu({ peer, onClose, onWave, onBlock, toast }) {
           <img className="peer-big" src={avatarById(peer.avatar).src} alt="" />
           {peer.body && <blockquote className="quote">“{peer.body}”</blockquote>}
           <div className="stack">
+            {walk && <button className={`btn ${walk.disabled ? '' : 'primary'}`} disabled={walk.disabled} onClick={() => { walk.onClick(); onClose() }}>{walk.label}</button>}
             {onWave && <button className="btn" onClick={() => { onWave(); onClose() }}>👋 손 흔들기</button>}
             <button className="btn" onClick={() => setMode('block')}>🙈 차단하기</button>
             <button className="btn ghost danger" onClick={() => setMode('report')}>🚩 신고하기</button>
