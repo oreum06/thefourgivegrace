@@ -100,9 +100,9 @@ input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent);
 .preview { height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; margin-bottom: 8px; background: radial-gradient(ellipse at 50% 90%, #fde9d9 0 45%, transparent 70%); }
 .preview img { height: 130px; }
 .preview-name { margin-top: -6px; background: #fff8dc; border-radius: 99px; padding: 0 10px; font-weight: 700; font-size: 0.9rem; box-shadow: var(--shadow); }
-.avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.avatar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
 .avatar-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 16px; background: #fff; border: 2px solid var(--line); min-height: 44px; }
-.avatar-card img { height: 64px; width: 100%; object-fit: contain; pointer-events: none; }
+.avatar-card img { height: 58px; width: 100%; object-fit: contain; pointer-events: none; }
 .avatar-card span { font-size: 0.68rem; color: var(--muted); line-height: 1.2; }
 .avatar-card.sel { border-color: var(--accent); background: #fdeef2; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--accent); }
 

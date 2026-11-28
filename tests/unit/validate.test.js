@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { checkChat, checkNickname, validPos } from '../../src/lib/validate.js'
 import { ROOMS, walkable } from '../../src/data/rooms.js'
 import { BOOK_PAGES, CONTENT } from '../../src/data/theFour.js'
+import { AVATARS } from '../../src/data/avatars.js'
 
 test('닉네임 길이·기호·금지어', () => {
   assert.equal(checkNickname('별').ok, false)
@@ -42,5 +43,6 @@ test('더포: 앞표지 → 내지 → 뒷표지, 공개 승인된 것만', () =
   assert.equal(BOOK_PAGES.filter((p) => p.type === 'interior').length, 4)
   assert.ok(BOOK_PAGES.every((p) => p.altText && p.accessibleText))
   assert.equal(CONTENT.length, 5)
+  assert.ok(AVATARS.length === 9 && AVATARS.some((a) => a.name === "삽살개"))
   assert.ok(CONTENT.every((c) => c.status === 'published' && c.rightsCleared))
 })

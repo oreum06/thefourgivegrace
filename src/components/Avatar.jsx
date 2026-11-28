@@ -66,7 +66,7 @@ export default function Avatar({ room, data, reduceMotion, onSelect }) {
       initial={false}
       animate={{ left: `${x * 100}%`, top: `${y * 100}%`, scale: depth }}
       transition={walk ? { duration: walk.duration, ease: walk.duration < 0.3 ? 'linear' : [0.33, 0, 0.25, 1] } : { duration: 0 }}
-      style={{ zIndex: Math.round(y * 1000), '--ch': `${charH * 100}cqh` }}
+      style={{ zIndex: Math.round(y * 1000), '--ch': `${charH * (a.scale || 1) * 100}cqh` }}
     >
       <motion.div className="av-shadow" variants={shadowVariants} animate={mode} />
       {isMe && <div className="av-me-glow" aria-hidden />}

@@ -1,4 +1,4 @@
-// 아바타 8종 (사용자 제공 원본에서 배경만 투명하게 오려 냄 — 그림은 그대로)
+// 아바타 9종 (8종 + 삽살개) (사용자 제공 원본에서 배경만 투명하게 오려 냄 — 그림은 그대로)
 // 이름은 원본 파일 이름에서 가져온 임시 이름이에요. TODO(owner): 최종 이름 확정
 export const AVATARS = [
   { id: 'avatar-01', name: '꽃무늬 카디건', src: 'avatars/avatar-01.webp' },
@@ -9,6 +9,8 @@ export const AVATARS = [
   { id: 'avatar-06', name: '별빛 쿠키', src: 'avatars/avatar-06.webp' },
   { id: 'avatar-07', name: '야구 소녀', src: 'avatars/avatar-07.webp' },
   { id: 'avatar-08', name: '봄 시골 소녀', src: 'avatars/avatar-08.webp' },
+  // 네 발 강아지라 서 있는 친구들보다 작게 (scale: 키 비율)
+  { id: 'avatar-09', name: '삽살개', src: 'avatars/avatar-09.webp', scale: 0.62 },
 ]
 export const AVATAR_IDS = AVATARS.map((a) => a.id)
 export const avatarById = (id) => AVATARS.find((a) => a.id === id) || AVATARS[0]
