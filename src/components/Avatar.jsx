@@ -72,7 +72,7 @@ export default function Avatar({ room, data, reduceMotion, onSelect }) {
   // 잠드는 순간 쿨쿨 소리 한 번
   useEffect(() => { if (asleep) playSfx('dog-sleep', 0.5) }, [asleep])
   // 자세: 걷기 → 달리기, 인사 → 손 흔들기, 산책하자 → 놀자 자세, 미소·하트 → 고개 갸웃
-  const EMOTE_POSE = { wave: 'wave', letswalk: 'bow', letswalk3: 'bow', smile: 'tilt', heart: 'tilt', tea: 'tilt', water: 'tilt', fire: 'tilt' }
+  const EMOTE_POSE = { wave: 'wave', letswalk: 'bow', letswalk3: 'bow', smile: 'tilt', heart: 'tilt', tea: 'tilt', water: 'tilt', fire: 'tilt', flower: 'tilt', rest: 'sleep' }
   const pose = walk ? 'run' : emote?.kind && EMOTE_POSE[emote.kind] ? EMOTE_POSE[emote.kind] : asleep ? 'sleep' : 'idle'
   const src = a.dog ? dogPose(pose, leashed) : a.src
 

@@ -30,7 +30,7 @@ export function AvatarPicker({ value, onChange }) {
 }
 
 // step: intro → profile (약속 확인 없이 바로)
-export default function Onboarding({ initial, onDone, onBrowseFour }) {
+export default function Onboarding({ initial, onDone, onBrowseFour, invited }) {
   const [step, setStep] = useState('intro')
   const [mode, setMode] = useState('together')
   const [nickname, setNickname] = useState(initial?.nickname || '')
@@ -57,12 +57,14 @@ export default function Onboarding({ initial, onDone, onBrowseFour }) {
             <h1 className="logo"><img src="brand/logo.webp" alt="별사이 BYEOLSAI" /></h1>
             <p className="tagline">별과 별 사이, 마음과 마음 사이.</p>
             <p className="muted">잠시 머물러도 좋은 작은 집이에요. 누구나 들어와 쉬고, 인사하고, 식탁 위 이야기책을 펼쳐 볼 수 있어요.</p>
+            {invited && <p className="invite-banner">💌 별채에 초대받았어요! 캐릭터와 이름만 정하면 바로 들어가요.</p>}
             <div className="stack">
-              <button className="btn primary big" onClick={() => { setMode('together'); setStep('profile') }}>함께 시작하기</button>
+              <button className="btn primary big" onClick={() => { setMode('together'); setStep('profile') }}>{invited ? '초대받은 별채로 들어가기' : '함께 시작하기'}</button>
               <div className="row2">
                 <button className="btn" onClick={() => { setMode('solo'); setStep('profile') }}>혼자 머무르기</button>
                 <button className="btn" onClick={onBrowseFour}>📖 더포 둘러보기</button>
               </div>
+              {!invited && <button className="btn ghost bc-entry" onClick={() => { setMode('byeolchae'); setStep('profile') }}>🏡 별채 — 아는 사람끼리만 모이기</button>}
             </div>
           </motion.div>
         )}
@@ -88,7 +90,7 @@ export default function Onboarding({ initial, onDone, onBrowseFour }) {
             {error && <p className="error" role="alert">{error}</p>}
             <div className="row2">
               <button className="btn ghost" onClick={() => setStep('intro')}>‹ 뒤로</button>
-              <button className="btn primary" disabled={busy} onClick={finish}>{busy ? '준비 중…' : '안방으로 들어가기'}</button>
+              <button className="btn primary" disabled={busy} onClick={finish}>{busy ? '준비 중…' : mode === 'byeolchae' ? '다음: 별채 만들기·들어가기' : '안방으로 들어가기'}</button>
             </div>
           </motion.div>
         )}

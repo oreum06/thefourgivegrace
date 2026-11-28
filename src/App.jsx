@@ -3,9 +3,10 @@ import { AnimatePresence, motion } from 'framer-motion'
 import Scene from './components/Scene.jsx'
 import Onboarding from './components/Onboarding.jsx'
 import Splash from './components/Splash.jsx'
+import ByeolchaeSheet from './components/Byeolchae.jsx'
 import { bgmEnabled, isPlaying, onMusicChange, setBgm, startBgmOnFirstTouch, stopAll } from './lib/titleMusic.js'
 import { BookViewer, StoryPage, TheFourList } from './components/TheFour.jsx'
-import { AdminPage, ChatInput, ChatSheet, MePage, PeerMenu, Sheet } from './components/Panels.jsx'
+import { AdminPage, ChatInput, ChatSheet, MePage, PeerMenu, RoomPicker, Sheet } from './components/Panels.jsx'
 import { CONFIG } from './config.js'
 import { roomById, walkable } from './data/rooms.js'
 import { AVATAR_IDS, DOG_IMAGES, avatarById, isDog } from './data/avatars.js'
@@ -35,6 +36,8 @@ const EMOTES = {
   tea: { text: '차 한잔 하실래요? ☕', emoji: '☕' },
   water: { text: '꽃아 무럭무럭 🌱', emoji: '🌸' },
   fire: { text: '따뜻하다… 🔥', emoji: '✨' },
+  rest: { text: '잠깐 쉬어 가요 🌿', emoji: '🍃' },
+  flower: { text: '꽃 한 송이 드릴게요 🌼', emoji: '🌼', hop: true },
   letswalk: { text: '산책하자! 🐾', emoji: '🐾', hop: true }, // 삽살개 전용
   letswalk3: { text: '산책! 산책! 산책하자!! 🐾🐾🐾', emoji: '🐾', hop: true }, // 30초 안에 세 번째 '산책하자'
 }
@@ -86,7 +89,7 @@ export default function App() {
     store.set('profile', next)
     store.set('solo', p.mode === 'solo')
     setProfile(next)
-    go('/')
+    go(p.mode === 'byeolchae' && !store.get('invite') ? '/byeolchae' : '/')
   }
 
   const isFour = path.startsWith('/the-four')
@@ -104,9 +107,17 @@ export default function App() {
     </>
   )
 
+  // 별채 초대 링크 (#/b/코드): 기억해 두었다가 들어오면 바로 그 별채로
+  const inviteCode = path.startsWith('/b/') ? decodeURIComponent(path.slice(3)) : null
+  useEffect(() => {
+    if (!inviteCode) return
+    store.set('invite', inviteCode)
+    if (!guest) go('/')
+  }, [inviteCode, guest, go])
+
   // 손님(아직 입장 전): 더포만 자유롭게
   if (guest && !isFour) {
-    return <>{overlay}<Onboarding initial={store.get('profile')} onDone={enter} onBrowseFour={() => go('/the-four')} /></>
+    return <>{overlay}<Onboarding initial={store.get('profile')} invited={!!(inviteCode || store.get('invite'))} onDone={enter} onBrowseFour={() => go('/the-four')} /></>
   }
 
   return (
@@ -154,6 +165,10 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   const spawn = (r) => walkable(r, { x: r.start.x + (Math.random() - 0.5) * 0.3, y: r.start.y + (Math.random() - 0.5) * 0.08 })
   const [pos, setPos] = useState(() => spawn(room))
   const [solo, setSolo] = useState(() => store.get('solo', false))
+  // 지금 있는 곳: null = 모두의 집, 아니면 별채 { id, name, code, isOwner }
+  const [space, setSpaceState] = useState(() => store.get('space'))
+  const roomKey = space ? `b:${space.id}:${roomId}` : roomId
+  const [picker, setPicker] = useState(false)
   const [status, setStatus] = useState('idle') // connecting | live | reconnecting | full | error
   const [peers, setPeers] = useState({})
   const [bubbles, setBubbles] = useState({}) // id -> [{ key, text }]
@@ -190,6 +205,12 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
         const [b, st] = await Promise.all([backend.listBlocks().catch(() => []), backend.myStatus()])
         if (!alive) return
         setBlocks(b); setMe(st)
+        // 지난번에 있던 별채가 아직 열려 있는지 확인
+        const sp = store.get('space')
+        if (sp) {
+          try { const info = await backend.enterByeolchae(sp.id); if (alive) { setSpaceState(info); store.set('space', info) } }
+          catch (e) { if (alive) { setSpaceState(null); store.set('space', null); toast(e.message + ' 모두의 집으로 왔어요.') } }
+        }
       } catch (e) {
         toast(e.message + ' 혼자 머무르기로 열게요.')
         setSolo(true)
@@ -198,6 +219,17 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     })()
     return () => { alive = false }
   }, [guest, toast])
+
+  // 초대 링크(#/b/코드)로 왔으면 그 별채로 — 처음 들어올 때도, 이미 안에 있을 때도
+  useEffect(() => {
+    if (!ready || guest) return
+    const inv = store.get('invite')
+    if (!inv) return
+    store.set('invite', null)
+    backend.joinByeolchae(inv)
+      .then((info) => { if (walkRef.current) endWalk(true); setSpaceState(info); store.set('space', info); setSolo(false); store.set('solo', false); setBubbles({}); setMessages([]); toast(`💌 ${info.name} 별채에 들어왔어요!`) })
+      .catch((e) => toast(e.message))
+  }, [ready, guest, path]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- 작은 도우미 ----------
   // 채팅: 같은 사람이 더 말하면 아래에 한 줄씩 쌓이고, 줄마다 20초 뒤 사라짐
@@ -322,7 +354,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     let conn = null
     ;(async () => {
       conn = await joinRoom({
-        room: roomId,
+        room: roomKey,
         me: { nickname: profile.nickname, avatar: profile.avatar, ...posRef.current, w: walkRef.current?.with },
         onPeers: (list) => alive && setPeers(list),
         onEvent: ({ from, kind }) => alive && showEmote(from, kind),
@@ -339,7 +371,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     const bye = () => conn?.leave()
     window.addEventListener('pagehide', bye)
     return () => { alive = false; window.removeEventListener('pagehide', bye); conn?.leave(); net.current = null; setPeers({}) }
-  }, [together, roomId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [together, roomKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { net.current?.updateProfile({ nickname: profile?.nickname, avatar: profile?.avatar }) }, [profile])
 
@@ -348,8 +380,8 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     if (!together || !CONFIG.socialEnabled) { setMessages([]); return }
     let alive = true
     let unsub = null
-    backend.recentMessages(roomId).then((list) => alive && setMessages(list)).catch(() => {})
-    backend.subscribeMessages(roomId, (m) => {
+    backend.recentMessages(roomKey).then((list) => alive && setMessages(list)).catch(() => {})
+    backend.subscribeMessages(roomKey, (m) => {
       if (!alive) return
       setMessages((list) => {
         if (list.some((x) => x.id === m.id)) return list
@@ -360,7 +392,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
       if (m.author_id !== backend.userId && !blockedRef.current.has(m.author_id)) say(m.author_id, m.body)
     }).then((u) => { if (alive) unsub = u; else u() })
     return () => { alive = false; unsub?.() }
-  }, [together, roomId, say])
+  }, [together, roomKey, say])
 
   const restricted = me.chatRestrictedUntil && new Date(me.chatRestrictedUntil) > new Date()
   const send = async (text) => {
@@ -368,7 +400,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     const temp = { id: requestId, author_id: backend.userId, author_nickname: profile.nickname, author_avatar: profile.avatar, body: text.trim(), pending: true, created_at: new Date().toISOString() }
     setMessages((l) => [...l, temp])
     try {
-      const m = await backend.sendMessage(roomId, text, requestId)
+      const m = await backend.sendMessage(roomKey, text, requestId)
       setMessages((l) => {
         const without = l.filter((x) => x.id !== requestId)
         return without.some((x) => x.id === m.id) ? without : [...without, m].slice(-CONFIG.recentMessages)
@@ -465,6 +497,17 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     setBubbles({})
   }
   changeRoomRef.current = changeRoom
+
+  // 별채 ↔ 모두의 집 오가기 (산책은 끝나요: 서로 다른 세상이라서)
+  const enterSpace = (info, sameSpace) => {
+    if (!sameSpace && walkRef.current) endWalk(true)
+    setSpaceState(info); store.set('space', info)
+    if (!sameSpace) { setSolo(false); store.set('solo', false); setBubbles({}); setMessages([]) }
+  }
+  const exitSpace = () => {
+    if (walkRef.current) endWalk(true)
+    setSpaceState(null); store.set('space', null); setBubbles({}); setMessages([])
+  }
   const tryChangeRoom = (id) => {
     if (walkRef.current?.role === 'dog') return toast(`산책 중에는 ${walkRef.current.nickname}님을 따라가요.`)
     changeRoom(id)
@@ -475,6 +518,12 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     userMove(walkable(room, s.stand))
     if (s.action === 'the-four') { setViewer('table'); return }
     if (s.action.startsWith('go:')) { if (leashedDog) tryChangeRoom(); else setTimeout(() => changeRoom(s.action.slice(3)), 450); return }
+    if (s.action === 'stream') {
+      const id = Math.random()
+      setObjBubble({ id, text: '졸졸졸… 🐟', x: (s.x0 + s.x1) / 2, y: s.y0 })
+      setTimeout(() => setObjBubble((b) => (b?.id === id ? null : b)), 2200)
+      return
+    }
     if (s.action === 'cat') {
       const c = CAT[Math.floor(Math.random() * CAT.length)]
       playSfx(c.sound)
@@ -539,14 +588,13 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
 
           <header className="hud">
             <div className="hud-left">
-              <span className="brand">✧ 별사이 <small>· {room.name}</small></span>
+              <span className="brand">{space ? <>🏡 <span className="bc-brand">{space.name}</span></> : '✧ 별사이'} <small>· {room.name}</small></span>
             </div>
             <div className="hud-right">
               <span className={`status ${statusChip.cls}`}>{statusChip.cls === 'live' && <i />}{statusChip.text}</span>
               {statusChip.cls === 'warn' && <button className="btn small" onClick={() => { setSolo(true); store.set('solo', true) }}>혼자 머무르기</button>}
-              <button className="btn small" onClick={() => tryChangeRoom(roomId === 'anbang' ? 'madang' : 'anbang')}>
-                {roomId === 'anbang' ? '🌷 마당으로' : '🏠 안방으로'}
-              </button>
+              <button className="btn small" onClick={() => go('/byeolchae')} aria-label={space ? `${space.name} 별채 메뉴` : '별채'}>🏡 {space ? '초대·별채' : '별채'}</button>
+              <button className="btn small" onClick={() => (walkRef.current?.role === 'dog' ? tryChangeRoom() : setPicker(true))}>🧭 이동</button>
             </div>
           </header>
 
@@ -565,7 +613,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
                 </div>
               )}
               {!walk && !walkPending && Object.keys(visiblePeers).length === 0 && !solo && status === 'live' && (
-                <p className="quiet-note">지금은 조용한 {room.name}이에요. 천천히 둘러보세요.</p>
+                <p className="quiet-note">{space ? `지금은 ${space.name} 별채에 나 혼자예요. 초대 링크를 보내 보세요 💌` : `지금은 조용한 ${room.name}이에요. 천천히 둘러보세요.`}</p>
               )}
               <button className="emote-btn" onClick={() => emote('wave')} aria-label="손 흔들기">👋<span>인사</span></button>
               <button className="emote-btn" onClick={() => emote('heart')} aria-label="하트">💗<span>하트</span></button>
@@ -621,6 +669,16 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
       </AnimatePresence>
 
       <AnimatePresence>
+        {path === '/byeolchae' && !guest && (
+          <ByeolchaeSheet
+            key="bc" space={space} profile={profile} toast={toast}
+            onEnter={enterSpace} onExit={exitSpace} onClose={() => go('/')}
+          />
+        )}
+        {picker && !guest && (
+          <RoomPicker key="picker" current={roomId} onPick={tryChangeRoom} onClose={() => setPicker(false)}
+            where={space ? `🏡 ${space.name} 별채 안에서 움직여요` : '모두의 집'} />
+        )}
         {path === '/chat' && !guest && (
           <ChatSheet
             messages={visibleMessages} peers={visiblePeers} me={profile} solo={solo}

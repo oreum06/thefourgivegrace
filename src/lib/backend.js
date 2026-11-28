@@ -3,7 +3,7 @@
 // - local: 연습 모드 (Supabase 설정 없음) — 이 기기 안에서만, 다른 탭끼리
 import { CONFIG } from '../config.js'
 import { store } from './store.js'
-import { checkChat, checkNickname } from './validate.js'
+import { checkChat, checkNickname, checkRoomName } from './validate.js'
 
 export const hasSupabase = () => !!(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey)
 
@@ -30,6 +30,9 @@ const ERRORS = {
   UNAUTHENTICATED: '연결이 끊겼어요. 새로고침해 주세요.',
   FORBIDDEN: '권한이 없어요.',
   SOCIAL_OFF: '지금은 소통 기능이 잠시 쉬고 있어요.',
+  NOT_FOUND: '그런 별채를 찾지 못했어요. 코드를 다시 확인해 주세요.',
+  INVALID_NAME: '별채 이름은 2~20자로, 다른 이름을 써 주세요.',
+  BYEOLCHAE_LIMIT: '별채는 한 사람이 5개까지 만들 수 있어요.',
 }
 export class AppError extends Error {
   constructor(code, msg) { super(msg || ERRORS[code] || '문제가 생겼어요. 잠시 뒤 다시 해 주세요.'); this.code = code }
@@ -53,6 +56,13 @@ const localBus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(
 const localListeners = new Set()
 localBus?.addEventListener('message', ({ data }) => { if (data?.t === 'msg') localListeners.forEach((f) => f(data.m)) })
 const localSent = []
+// 연습 모드 별채 (이 브라우저 안에서만)
+const localBc = () => store.get('local-bc', {})
+const saveLocalBc = (v) => store.set('local-bc', v)
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const newLocalCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_ABC[b % 32]).join('')
+const bcInfo = (b, uid) => ({ id: b.id, name: b.name, code: b.code, isOwner: b.owner === uid })
+const fromJson = (j) => ({ id: j.id, name: j.name, code: j.code, isOwner: !!j.is_owner })
 
 // ---------- 공개 API ----------
 export const backend = {
@@ -175,6 +185,83 @@ export const backend = {
       try { localStorage.removeItem('byeolsai-auth') } catch { /* noop */ } // 계정은 서버에서 이미 지워졌으니 이 기기의 로그인 정보만 정리
     }
     store.clearAll()
+  },
+
+  // ---------- 별채 ----------
+  async createByeolchae(name) {
+    const c = checkRoomName(name)
+    if (!c.ok) throw new AppError('INVALID_NAME', c.error)
+    if (this.mode === 'local') {
+      const all = localBc()
+      const b = { id: crypto.randomUUID(), name: c.value, code: newLocalCode(), owner: this.userId }
+      saveLocalBc({ ...all, [b.id]: b })
+      return bcInfo(b, this.userId)
+    }
+    const sb = await getClient()
+    const { data, error } = await sb.rpc('create_byeolchae', { p_name: c.value })
+    if (error) throw fromPg(error)
+    return fromJson(data)
+  },
+  async joinByeolchae(code) {
+    const v = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-6)
+    if (v.length !== 6) throw new AppError('NOT_FOUND', '코드는 6자리예요. 다시 확인해 주세요.')
+    if (this.mode === 'local') {
+      const b = Object.values(localBc()).find((x) => x.code === v && !x.closed)
+      if (!b) throw new AppError('NOT_FOUND')
+      return bcInfo(b, this.userId)
+    }
+    const sb = await getClient()
+    const { data, error } = await sb.rpc('join_byeolchae', { p_code: v })
+    if (error) throw fromPg(error)
+    if (data?.error === 'RATE_LIMITED') throw new AppError('RATE_LIMITED', '여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.')
+    if (data?.error) throw new AppError('NOT_FOUND')
+    return fromJson(data)
+  },
+  async enterByeolchae(id) {
+    if (this.mode === 'local') {
+      const b = localBc()[id]
+      if (!b || b.closed) throw new AppError('NOT_FOUND', '이 별채는 닫혔거나 더 이상 들어갈 수 없어요.')
+      return bcInfo(b, this.userId)
+    }
+    const sb = await getClient()
+    const { data, error } = await sb.rpc('enter_byeolchae', { p_id: id })
+    if (error) throw fromPg(error).code === 'NOT_FOUND' ? new AppError('NOT_FOUND', '이 별채는 닫혔거나 더 이상 들어갈 수 없어요.') : fromPg(error)
+    return fromJson(data)
+  },
+  async myByeolchae() {
+    if (this.mode === 'local') return Object.values(localBc()).filter((b) => !b.closed && !b.left).map((b) => bcInfo(b, this.userId))
+    const sb = await getClient()
+    const { data, error } = await sb.rpc('my_byeolchae')
+    if (error) throw fromPg(error)
+    return (data || []).map(fromJson)
+  },
+  async leaveByeolchae(id) {
+    if (this.mode === 'local') { const all = localBc(); if (all[id]) { all[id].left = true; saveLocalBc(all) } return }
+    const sb = await getClient()
+    const { error } = await sb.rpc('leave_byeolchae', { p_id: id })
+    if (error) throw fromPg(error)
+  },
+  async renameByeolchae(id, name) {
+    const c = checkRoomName(name)
+    if (!c.ok) throw new AppError('INVALID_NAME', c.error)
+    if (this.mode === 'local') { const all = localBc(); all[id].name = c.value; saveLocalBc(all); return bcInfo(all[id], this.userId) }
+    const sb = await getClient()
+    const { data, error } = await sb.rpc('rename_byeolchae', { p_id: id, p_name: c.value })
+    if (error) throw fromPg(error)
+    return fromJson(data)
+  },
+  async rotateByeolchaeCode(id) {
+    if (this.mode === 'local') { const all = localBc(); all[id].code = newLocalCode(); saveLocalBc(all); return bcInfo(all[id], this.userId) }
+    const sb = await getClient()
+    const { data, error } = await sb.rpc('rotate_byeolchae_code', { p_id: id })
+    if (error) throw fromPg(error)
+    return fromJson(data)
+  },
+  async closeByeolchae(id) {
+    if (this.mode === 'local') { const all = localBc(); all[id].closed = true; saveLocalBc(all); return }
+    const sb = await getClient()
+    const { error } = await sb.rpc('close_byeolchae', { p_id: id })
+    if (error) throw fromPg(error)
   },
 
   // ---------- 운영자 ----------

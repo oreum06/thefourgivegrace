@@ -33,7 +33,7 @@ create table if not exists public.admins (
 
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
-  room text not null check (room in ('anbang','madang')),
+  room text not null check (room ~ '^(anbang|madang|sanchaek)$' or room ~ '^b:[0-9a-f-]{36}:(anbang|madang|sanchaek)$'), -- 모두의 공간 또는 별채(b:<별채 id>:<공간>)
   author_id uuid references auth.users (id) on delete set null,
   author_nickname text not null,
   author_avatar text not null,
@@ -84,6 +84,50 @@ create table if not exists public.moderation_actions (
 );
 create index if not exists moderation_target on public.moderation_actions (target_id, expires_at);
 
+-- 공간이 늘거나 별채가 생기면 여기만 고쳐 다시 실행 (이미 만든 프로젝트에도 적용)
+alter table public.messages drop constraint if exists messages_room_check;
+alter table public.messages add constraint messages_room_check check (room ~ '^(anbang|madang|sanchaek)$' or room ~ '^b:[0-9a-f-]{36}:(anbang|madang|sanchaek)$');
+
+-- ---------- 별채: 코드를 아는 사람끼리만 함께하는 집 ----------
+create table if not exists public.byeolchae (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 20),
+  code text not null unique check (code ~ '^[A-Z2-9]{6}$'),
+  owner_id uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now(),
+  last_active_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+create table if not exists public.byeolchae_members (
+  byeolchae_id uuid not null references public.byeolchae (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (byeolchae_id, user_id)
+);
+create index if not exists byeolchae_members_user on public.byeolchae_members (user_id);
+-- 코드를 틀린 기록 (아무 코드나 넣어 보는 것을 막기 위해)
+create table if not exists public.byeolchae_attempts (
+  user_id uuid not null,
+  at timestamptz not null default now()
+);
+create index if not exists byeolchae_attempts_user on public.byeolchae_attempts (user_id, at);
+alter table public.byeolchae enable row level security;
+alter table public.byeolchae_members enable row level security;
+alter table public.byeolchae_attempts enable row level security;
+revoke all on public.byeolchae, public.byeolchae_members, public.byeolchae_attempts from anon, authenticated;
+
+-- 이 공간에 들어갈 수 있나? 모두의 공간은 누구나, 별채는 그 별채 식구만 (닫힌 별채는 아무도)
+create or replace function public.can_access_room(p_room text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case
+    when p_room ~ '^(anbang|madang|sanchaek)$' then true
+    when p_room ~ '^b:[0-9a-f-]{36}:(anbang|madang|sanchaek)$' then exists (
+      select 1 from public.byeolchae_members m join public.byeolchae b on b.id = m.byeolchae_id
+      where b.id = split_part(p_room, ':', 2)::uuid and m.user_id = auth.uid() and b.closed_at is null)
+    else false
+  end;
+$$;
+
 -- ---------- 접근 제어 (기본 거부) ----------
 alter table public.profiles enable row level security;
 alter table public.admins enable row level security;
@@ -98,7 +142,7 @@ create policy "profiles: 내 것만 보기" on public.profiles for select to aut
 -- 메시지: 로그인한 사람만, 숨김 처리 안 된 최근 7일 것만 읽기. 쓰기는 send_message 함수로만.
 drop policy if exists "messages: 최근 것 읽기" on public.messages;
 create policy "messages: 최근 것 읽기" on public.messages for select to authenticated
-  using (hidden_at is null and created_at > now() - interval '7 days');
+  using (hidden_at is null and created_at > now() - interval '7 days' and public.can_access_room(room));
 
 -- 차단: 내 목록만 보고, 더하고, 지우기
 drop policy if exists "blocks: 내 목록 보기" on public.blocks;
@@ -169,7 +213,7 @@ begin
   if v_uid is null then raise exception 'UNAUTHENTICATED'; end if;
   select * into v_prof from public.profiles where id = v_uid;
   if not found then raise exception 'UNAUTHENTICATED'; end if;
-  if p_room not in ('anbang','madang') or p_request_id is null or char_length(v_body) not between 1 and 120 then
+  if not public.can_access_room(p_room) or p_request_id is null or char_length(v_body) not between 1 and 120 then
     raise exception 'INVALID_INPUT';
   end if;
   if public.chat_restricted_until(v_uid) is not null then raise exception 'CHAT_RESTRICTED'; end if;
@@ -187,6 +231,10 @@ begin
     order by created_at desc limit 1;
   if v_last = v_body then raise exception 'DUPLICATE'; end if;
 
+  if p_room like 'b:%' then -- 별채가 쓰이고 있다고 표시 (30일 정리 기준)
+    update public.byeolchae set last_active_at = now()
+    where id = split_part(p_room, ':', 2)::uuid and last_active_at < now() - interval '1 hour';
+  end if;
   insert into public.messages (room, author_id, author_nickname, author_avatar, body, client_request_id)
   values (p_room, v_uid, v_prof.nickname, v_prof.avatar_id, v_body, p_request_id)
   returning * into v_row;
@@ -233,6 +281,8 @@ begin
     where author_id = v_uid and id in (select message_id from public.reports where message_id is not null);
   delete from public.messages where author_id = v_uid;
   delete from public.blocks where blocker_id = v_uid;
+  delete from public.byeolchae_members where user_id = v_uid;
+  delete from public.byeolchae_attempts where user_id = v_uid;
   update public.reports set reporter_id = null where reporter_id = v_uid;
   delete from public.profiles where id = v_uid;
   delete from auth.users where id = v_uid;
@@ -274,15 +324,152 @@ language sql security definer set search_path = public as $$
   delete from public.messages m where m.created_at < now() - interval '7 days'
     and not exists (select 1 from public.reports r where r.message_id = m.id and (r.status = 'open' or r.created_at > now() - interval '30 days'));
   delete from public.reports where status = 'resolved' and resolved_at < now() - interval '30 days';
+  -- 닫은 별채, 30일 동안 아무도 오지 않은 별채 정리
+  delete from public.byeolchae where closed_at < now() - interval '1 day' or last_active_at < now() - interval '30 days';
+  delete from public.byeolchae_attempts where at < now() - interval '1 day';
 $$;
+
+-- ---------- 별채 서버 함수 ----------
+create or replace function public.byeolchae_clean_name(p text) returns text
+language plpgsql immutable as $$
+declare v text := public.clean_text(p);
+begin
+  if char_length(v) not between 2 and 20 or v ~ '[<>{}\\/@#]'
+     or lower(replace(v, ' ', '')) ~ '(운영자|관리자|admin|시발|씨발|병신|좆|섹스)' then
+    raise exception 'INVALID_NAME';
+  end if;
+  return v;
+end $$;
+
+-- 헷갈리는 글자(0·O·1·I) 없이 6자리
+create or replace function public.byeolchae_new_code() returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  abc constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  h text; c text; i int;
+begin
+  loop
+    h := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+    c := '';
+    for i in 0..5 loop
+      c := c || substr(abc, 1 + (('x' || substr(h, i * 4 + 1, 4))::bit(16)::int % 32), 1);
+    end loop;
+    exit when not exists (select 1 from public.byeolchae where code = c);
+  end loop;
+  return c;
+end $$;
+
+create or replace function public.byeolchae_info(b public.byeolchae) returns json
+language sql stable as $$
+  select json_build_object('id', b.id, 'name', b.name, 'code', b.code, 'is_owner', b.owner_id = auth.uid());
+$$;
+
+create or replace function public.create_byeolchae(p_name text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v public.byeolchae;
+begin
+  if v_uid is null or not exists (select 1 from public.profiles where id = v_uid) then raise exception 'UNAUTHENTICATED'; end if;
+  if (select count(*) from public.byeolchae where owner_id = v_uid and closed_at is null) >= 5 then raise exception 'BYEOLCHAE_LIMIT'; end if;
+  insert into public.byeolchae (name, code, owner_id) values (public.byeolchae_clean_name(p_name), public.byeolchae_new_code(), v_uid)
+  returning * into v;
+  insert into public.byeolchae_members (byeolchae_id, user_id) values (v.id, v_uid);
+  return public.byeolchae_info(v);
+end $$;
+
+-- 코드로 들어가기. 틀린 기록이 남도록 오류 대신 {error} 로 돌려줘요.
+create or replace function public.join_byeolchae(p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  v public.byeolchae;
+begin
+  if v_uid is null or not exists (select 1 from public.profiles where id = v_uid) then raise exception 'UNAUTHENTICATED'; end if;
+  if (select count(*) from public.byeolchae_attempts where user_id = v_uid and at > now() - interval '10 minutes') >= 10 then
+    return json_build_object('error', 'RATE_LIMITED');
+  end if;
+  select * into v from public.byeolchae
+    where code = right(v_code, 6) and closed_at is null and last_active_at > now() - interval '30 days';
+  if not found then
+    insert into public.byeolchae_attempts (user_id) values (v_uid);
+    return json_build_object('error', 'NOT_FOUND');
+  end if;
+  insert into public.byeolchae_members (byeolchae_id, user_id) values (v.id, v_uid) on conflict do nothing;
+  update public.byeolchae set last_active_at = now() where id = v.id;
+  return public.byeolchae_info(v);
+end $$;
+
+-- 이미 식구인 별채로 다시 들어가기
+create or replace function public.enter_byeolchae(p_id uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare v public.byeolchae;
+begin
+  select b.* into v from public.byeolchae b join public.byeolchae_members m on m.byeolchae_id = b.id
+    where b.id = p_id and m.user_id = auth.uid() and b.closed_at is null;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  update public.byeolchae set last_active_at = now() where id = v.id;
+  return public.byeolchae_info(v);
+end $$;
+
+create or replace function public.my_byeolchae() returns json
+language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('id', b.id, 'name', b.name, 'is_owner', b.owner_id = auth.uid()) order by b.last_active_at desc), '[]'::json)
+  from public.byeolchae b join public.byeolchae_members m on m.byeolchae_id = b.id
+  where m.user_id = auth.uid() and b.closed_at is null and b.last_active_at > now() - interval '30 days';
+$$;
+
+create or replace function public.leave_byeolchae(p_id uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from public.byeolchae_members where byeolchae_id = p_id and user_id = auth.uid();
+$$;
+
+-- 방장만: 이름 바꾸기 / 코드 바꾸기(이전 초대 링크는 더 이상 안 돼요) / 닫기
+create or replace function public.byeolchae_owned(p_id uuid) returns public.byeolchae
+language plpgsql security definer set search_path = public as $$
+declare v public.byeolchae;
+begin
+  select * into v from public.byeolchae where id = p_id and closed_at is null for update;
+  if not found or v.owner_id is distinct from auth.uid() then raise exception 'FORBIDDEN'; end if;
+  return v;
+end $$;
+
+create or replace function public.rename_byeolchae(p_id uuid, p_name text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v public.byeolchae := public.byeolchae_owned(p_id);
+begin
+  update public.byeolchae set name = public.byeolchae_clean_name(p_name) where id = v.id returning * into v;
+  return public.byeolchae_info(v);
+end $$;
+
+create or replace function public.rotate_byeolchae_code(p_id uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare v public.byeolchae := public.byeolchae_owned(p_id);
+begin
+  update public.byeolchae set code = public.byeolchae_new_code() where id = v.id returning * into v;
+  return public.byeolchae_info(v);
+end $$;
+
+create or replace function public.close_byeolchae(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v public.byeolchae := public.byeolchae_owned(p_id);
+begin
+  update public.byeolchae set closed_at = now() where id = v.id;
+end $$;
 
 -- 함수 실행 권한: 로그인한 사람만
 revoke all on function public.upsert_profile(text, text), public.send_message(text, text, uuid), public.submit_report(uuid, uuid, text, text),
   public.my_status(), public.delete_my_data(text), public.admin_list_reports(text), public.admin_act(uuid, text, text),
-  public.purge_old_data(), public.is_admin(), public.chat_restricted_until(uuid) from public, anon;
+  public.purge_old_data(), public.is_admin(), public.chat_restricted_until(uuid),
+  public.can_access_room(text), public.byeolchae_clean_name(text), public.byeolchae_new_code(), public.byeolchae_info(public.byeolchae),
+  public.create_byeolchae(text), public.join_byeolchae(text), public.enter_byeolchae(uuid), public.my_byeolchae(),
+  public.leave_byeolchae(uuid), public.byeolchae_owned(uuid), public.rename_byeolchae(uuid, text), public.rotate_byeolchae_code(uuid),
+  public.close_byeolchae(uuid) from public, anon;
 grant execute on function public.upsert_profile(text, text), public.send_message(text, text, uuid), public.submit_report(uuid, uuid, text, text),
   public.my_status(), public.delete_my_data(text), public.admin_list_reports(text), public.admin_act(uuid, text, text),
   public.is_admin(), public.chat_restricted_until(uuid) to authenticated;
+grant execute on function public.can_access_room(text), public.create_byeolchae(text), public.join_byeolchae(text), public.enter_byeolchae(uuid),
+  public.my_byeolchae(), public.leave_byeolchae(uuid), public.rename_byeolchae(uuid, text), public.rotate_byeolchae_code(uuid),
+  public.close_byeolchae(uuid), public.byeolchae_info(public.byeolchae) to authenticated;
 
 -- ---------- 실시간 ----------
 -- 새 메시지를 실시간으로 받기 (위의 읽기 정책이 그대로 적용돼요)
@@ -290,13 +477,14 @@ do $$ begin
   alter publication supabase_realtime add table public.messages;
 exception when duplicate_object then null; end $$;
 
--- 공간 채널(room:anbang 등)은 로그인한 사람만. 채팅 제한된 사람은 감정 표현·위치도 보낼 수 없어요.
+-- 공간 채널: 모두의 공간(room:anbang 등)은 로그인한 사람, 별채(room:b:<id>:<공간>)는 그 별채 식구만.
+-- 채팅 제한된 사람은 감정 표현·위치도 보낼 수 없어요.
 drop policy if exists "byeolsai: 공간 채널 받기" on realtime.messages;
 drop policy if exists "byeolsai: 공간 채널 보내기" on realtime.messages;
 create policy "byeolsai: 공간 채널 받기" on realtime.messages for select to authenticated
-  using (realtime.topic() in ('room:anbang', 'room:madang'));
+  using (realtime.topic() like 'room:%' and public.can_access_room(substr(realtime.topic(), 6)));
 create policy "byeolsai: 공간 채널 보내기" on realtime.messages for insert to authenticated
-  with check (realtime.topic() in ('room:anbang', 'room:madang') and public.chat_restricted_until(auth.uid()) is null);
+  with check (realtime.topic() like 'room:%' and public.can_access_room(substr(realtime.topic(), 6)) and public.chat_restricted_until(auth.uid()) is null);
 
 -- 매일 새벽 정리 (pg_cron 확장이 켜져 있을 때만. 없으면 건너뛰어요)
 do $$ begin

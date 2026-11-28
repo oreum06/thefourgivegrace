@@ -43,6 +43,28 @@ export const ROOMS = [
       { id: 'water', label: '꽃에 물 주기', action: 'water', x0: 0.81, y0: 0.78, x1: 0.93, y1: 0.96, stand: { x: 0.77, y: 0.92 } },
     ],
   },
+  {
+    id: 'sanchaek',
+    name: '산책길',
+    desc: '꽃나무 아래 시냇물 따라 걷는 길',
+    src: 'rooms/sanchaek.webp',
+    w: 1927, h: 816,
+    floor: { x0: 0.03, x1: 0.97, y0: 0.56, y1: 0.97 },
+    blocks: [
+      { x0: 0, x1: 0.155, y0: 0, y1: 0.86 }, // 나무 밑동과 바위
+      { x0: 0.07, x1: 0.19, y0: 0, y1: 0.65 }, // 벤치
+      { x0: 0.76, x1: 1, y0: 0, y1: 0.63 }, // 꽃수레·물뿌리개·집
+    ],
+    charH: 0.27,
+    start: { x: 0.45, y: 0.8 },
+    spots: [
+      { id: 'house', label: '꽃마당으로', action: 'go:madang', x0: 0.89, y0: 0.3, x1: 0.99, y1: 0.52, stand: { x: 0.86, y: 0.68 }, main: true },
+      { id: 'bench', label: '벤치에서 쉬기', action: 'rest', x0: 0.07, y0: 0.57, x1: 0.19, y1: 0.66, stand: { x: 0.21, y: 0.69 } },
+      { id: 'cart', label: '꽃수레', action: 'flower', x0: 0.76, y0: 0.5, x1: 0.82, y1: 0.62, stand: { x: 0.76, y: 0.69 } },
+      { id: 'water', label: '꽃에 물 주기', action: 'water', x0: 0.82, y0: 0.55, x1: 0.87, y1: 0.65, stand: { x: 0.84, y: 0.7 } },
+      { id: 'stream', label: '시냇물', action: 'stream', x0: 0.55, y0: 0.4, x1: 0.67, y1: 0.5, stand: { x: 0.6, y: 0.6 } },
+    ],
+  },
 ]
 export const ROOM_IDS = ROOMS.map((r) => r.id)
 export const roomById = (id) => ROOMS.find((r) => r.id === id) || ROOMS[0]

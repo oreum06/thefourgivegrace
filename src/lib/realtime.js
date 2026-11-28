@@ -7,7 +7,7 @@ import { CONFIG } from '../config.js'
 import { backend, getClient } from './backend.js'
 import { validPos } from './validate.js'
 
-export const EMOTE_KINDS = ['wave', 'heart', 'smile', 'tea', 'water', 'fire', 'letswalk', 'letswalk3']
+export const EMOTE_KINDS = ['wave', 'heart', 'smile', 'tea', 'water', 'fire', 'rest', 'flower', 'letswalk', 'letswalk3']
 // 산책: 신청 → 승낙/거절, 끝내기, 함께 다른 공간으로
 export const WALK_TYPES = ['request', 'accept', 'decline', 'end', 'room']
 const okId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64

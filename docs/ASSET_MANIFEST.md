@@ -7,6 +7,7 @@
 |---|---|---|---|
 | `public/rooms/anbang.webp` | 대화에 첨부된 안방 그림 (식탁 위 더포 책) | 1926×816 | **첫 화면 · 안방** |
 | `public/rooms/madang.webp` | 대화에 첨부된 마당 그림 (집 앞 정원) | 1671×941 | 꽃마당 |
+| `public/rooms/sanchaek.webp` | 대화에 첨부된 산책길 그림 (꽃나무·시냇물·돌다리·꽃수레) | 1927×816 | 산책길 |
 
 ## 아바타 9종 (`THE_FOUR 캐릭터 8종.zip`)
 배경을 자동으로 오려 내(rembg `isnet-anime`) 투명 WebP로 만들었어요. 그림체·비율은 그대로예요.

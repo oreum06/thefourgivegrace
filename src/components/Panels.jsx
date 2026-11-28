@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { avatarById } from '../data/avatars.js'
+import { ROOMS } from '../data/rooms.js'
 import { backend } from '../lib/backend.js'
 import { AvatarPicker, PROMISES } from './Onboarding.jsx'
 import { checkNickname, CHAT_MAX, NICK_MAX } from '../lib/validate.js'
@@ -309,5 +310,22 @@ export function AdminPage({ isAdmin, go, toast }) {
         ))}
       </div>
     </div>
+  )
+}
+
+// ================= 공간 이동 =================
+export function RoomPicker({ current, onPick, onClose, where }) {
+  return (
+    <Sheet title="어디로 갈까요?" onClose={onClose}>
+      {where && <p className="small muted" style={{ marginBottom: 8 }}>{where}</p>}
+      <div className="room-cards">
+        {ROOMS.map((r) => (
+          <button key={r.id} className={`room-card ${r.id === current ? 'here' : ''}`} disabled={r.id === current} onClick={() => { onPick(r.id); onClose() }}>
+            <img src={r.src} alt="" />
+            <span><b>{r.name}</b><small>{r.id === current ? '📍 지금 여기 · ' : ''}{r.desc}</small></span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
   )
 }

@@ -21,6 +21,17 @@ export function checkNickname(raw) {
   return { ok: true, value: v }
 }
 
+// 별채 이름 (서버 byeolchae_clean_name 과 같은 규칙)
+export function checkRoomName(raw) {
+  const v = clean(raw)
+  const len = [...v].length
+  if (len < 2 || len > 20) return { ok: false, value: v, error: '별채 이름은 2~20자로 정해 주세요' }
+  if (/[<>{}\\/@#]/.test(v)) return { ok: false, value: v, error: '이름에 쓸 수 없는 기호가 있어요' }
+  const low = v.toLowerCase().replace(/\s/g, '')
+  if (BANNED.some((w) => low.includes(w))) return { ok: false, value: v, error: '다른 이름을 써 주세요' }
+  return { ok: true, value: v }
+}
+
 export function checkChat(raw) {
   const v = clean(raw)
   if (!v) return { ok: false, value: v, error: '' }
