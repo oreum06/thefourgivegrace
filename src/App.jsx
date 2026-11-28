@@ -36,6 +36,7 @@ const EMOTES = {
   water: { text: '꽃아 무럭무럭 🌱', emoji: '🌸' },
   fire: { text: '따뜻하다… 🔥', emoji: '✨' },
   letswalk: { text: '산책하자! 🐾', emoji: '🐾', hop: true }, // 삽살개 전용
+  letswalk3: { text: '산책! 산책! 산책하자!! 🐾🐾🐾', emoji: '🐾', hop: true }, // 30초 안에 세 번째 '산책하자'
 }
 const CAT = [
   { text: '냐옹~ 💤', sound: 'cat-meow' },
@@ -53,6 +54,8 @@ function withinLeash(r, center, p, len, ratio = 1) {
   const t = (len * ratio) / d
   return { p: walkable(r, { x: center.x + (vx * t) / k, y: center.y + vy * t }), pulled: true }
 }
+// 삽살개 소리 (같은 공간의 모두에게 들려요, '소리 모두 끄기'면 조용)
+const DOG_SOUNDS = { letswalk: 'dog-letswalk', letswalk3: 'dog-letswalk3', wave: 'dog-wave' }
 const BUBBLE_MS = 20000 // 말풍선은 20초 머물러요
 const BUBBLE_LINES = 4 // 한 사람 말풍선에 최대 4줄 (새 말은 아래에 추가)
 
@@ -169,6 +172,8 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   const posRef = useRef(pos)
   const roomRef = useRef(roomId)
   const peersRef = useRef(peers)
+  const profileRef = useRef(profile)
+  useEffect(() => { profileRef.current = profile })
   useEffect(() => { posRef.current = pos; roomRef.current = roomId; peersRef.current = peers })
 
   const blockedIds = useMemo(() => new Set(blocks.map((b) => b.id)), [blocks])
@@ -223,12 +228,20 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     if (!e || blockedRef.current.has(id)) return
     sayEmote(id, e.text, kind)
     burst(id, e.emoji)
+    const who = id === backend.userId ? profileRef.current?.avatar : peersRef.current[id]?.avatar
+    if (isDog(who) && DOG_SOUNDS[kind]) playSfx(DOG_SOUNDS[kind], 0.75)
     if (e.hop) setHops((h) => ({ ...h, [id]: Date.now() }))
   }, [sayEmote, burst])
+  const letsWalkTimes = useRef([])
   const emote = useCallback((kind) => {
     const now = Date.now()
     if (now - lastEmote.current < CONFIG.emoteCooldownMs) return
     lastEmote.current = now
+    // '산책하자'를 30초 안에 세 번 누르면 더 신난 소리
+    if (kind === 'letswalk') {
+      letsWalkTimes.current = [...letsWalkTimes.current.filter((t) => now - t < 30000), now]
+      if (letsWalkTimes.current.length >= 3) { kind = 'letswalk3'; letsWalkTimes.current = [] }
+    }
     showEmote(backend.userId, kind)
     net.current?.emit(kind)
   }, [showEmote])

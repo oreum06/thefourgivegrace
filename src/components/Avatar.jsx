@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { avatarById, dogPose } from '../data/avatars.js'
+import { playSfx } from '../lib/sfx.js'
 
 const SPEED = 0.34 // 1초에 그림 높이의 34%만큼 걸어감
 
@@ -68,8 +69,10 @@ export default function Avatar({ room, data, reduceMotion, onSelect }) {
     const t = setTimeout(() => setAsleep(true), 30000)
     return () => clearTimeout(t)
   }, [a.dog, x, y, emote, lines?.length])
+  // 잠드는 순간 쿨쿨 소리 한 번
+  useEffect(() => { if (asleep) playSfx('dog-sleep', 0.5) }, [asleep])
   // 자세: 걷기 → 달리기, 인사 → 손 흔들기, 산책하자 → 놀자 자세, 미소·하트 → 고개 갸웃
-  const EMOTE_POSE = { wave: 'wave', letswalk: 'bow', smile: 'tilt', heart: 'tilt', tea: 'tilt', water: 'tilt', fire: 'tilt' }
+  const EMOTE_POSE = { wave: 'wave', letswalk: 'bow', letswalk3: 'bow', smile: 'tilt', heart: 'tilt', tea: 'tilt', water: 'tilt', fire: 'tilt' }
   const pose = walk ? 'run' : emote?.kind && EMOTE_POSE[emote.kind] ? EMOTE_POSE[emote.kind] : asleep ? 'sleep' : 'idle'
   const src = a.dog ? dogPose(pose, leashed) : a.src
 
