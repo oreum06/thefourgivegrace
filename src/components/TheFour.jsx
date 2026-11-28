@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { BOOK_PAGES, CONTENT, THE_FOUR_INTRO, contentBySlug, pageById } from '../data/theFour.js'
 import { store } from '../lib/store.js'
+import { duckMusic } from '../lib/titleMusic.js'
 
 // 링크 나누기 (친구에게 더포 보내기)
 export async function shareLink(path, title, toast) {
@@ -172,6 +173,31 @@ export function BookViewer({ onClose, reduceMotion, toast }) {
 
   const step = steps[idx]
   const isCover = step.length === 1
+
+  // ---------- 목소리로 듣기 (쪽마다 녹음, 펼침면은 왼쪽 → 오른쪽 순서) ----------
+  const voices = step.filter((p) => p?.voice)
+  const audio = useRef(null)
+  const [voice, setVoice] = useState(null) // { i, progress }
+  const stopVoice = useCallback(() => {
+    const a = audio.current
+    if (a) { a.onended = null; a.ontimeupdate = null; a.pause(); audio.current = null }
+    setVoice(null)
+    duckMusic(false)
+  }, [])
+  const playVoice = (i = 0) => {
+    const p = voices[i]
+    if (!p) { stopVoice(); return }
+    if (audio.current) { audio.current.onended = null; audio.current.pause() }
+    const a = new Audio(p.voice)
+    audio.current = a
+    duckMusic(true)
+    setVoice({ i, progress: 0 })
+    a.ontimeupdate = () => a.duration && setVoice((v) => (v ? { ...v, progress: (i + a.currentTime / a.duration) / voices.length } : v))
+    a.onended = () => playVoice(i + 1)
+    a.play().catch(() => { stopVoice(); toast('목소리를 재생하지 못했어요. 다시 눌러 주세요.') })
+  }
+  // 쪽을 넘기거나 닫으면 멈춤
+  useEffect(() => stopVoice, [idx, spread, stopVoice])
   const label = step.map((p) => (p ? (p.type === 'front-cover' ? '앞표지' : p.type === 'back-cover' ? '뒷표지' : `${p.id.split('-')[1]}쪽`) : '빈 면')).join(' · ')
 
   return (
@@ -235,11 +261,22 @@ export function BookViewer({ onClose, reduceMotion, toast }) {
         </AnimatePresence>
       </div>
 
+      <div className="dots viewer-dots" aria-hidden>
+        {steps.map((s, i) => <span key={i} className={i === idx ? 'on' : ''} />)}
+      </div>
       <div className="viewer-bottom">
         <button className="btn" onClick={() => goTo(idx - 1)} disabled={idx === 0} aria-label="이전 쪽">‹ 이전</button>
-        <div className="dots" aria-hidden>
-          {steps.map((s, i) => <span key={i} className={i === idx ? 'on' : ''} />)}
-        </div>
+        {voices.length > 0 ? (
+          <button
+            className={`voice-btn ${voice ? 'on' : ''}`}
+            onClick={() => (voice ? stopVoice() : playVoice(0))}
+            aria-label={voice ? '목소리 멈추기' : '목소리로 듣기'}
+            style={{ '--p': voice ? voice.progress : 0 }}
+          >
+            <span className="voice-icon" aria-hidden>{voice ? '❚❚' : '▶'}</span>
+            <span className="voice-label">{voice ? '멈추기' : '목소리로 듣기'}</span>
+          </button>
+        ) : <span className="voice-none" aria-hidden />}
         {idx < steps.length - 1
           ? <button className="btn primary" onClick={() => goTo(idx + 1)} aria-label="다음 쪽">다음 ›</button>
           : <button className="btn primary" onClick={() => shareLink('/the-four/book', '더포 : THE FOUR', toast)}>💌 보내기</button>}

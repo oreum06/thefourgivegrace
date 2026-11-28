@@ -290,6 +290,19 @@ input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent);
 .dots { display: flex; gap: 6px; }
 .dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); }
 .dots span.on { background: #ffe3a3; width: 20px; border-radius: 99px; }
+.viewer-dots { justify-content: center; padding-top: 4px; }
+.voice-btn {
+  position: relative; overflow: hidden; min-height: 48px; padding: 0 20px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px;
+  background: #fff8e6; color: #5a4220; font-weight: 700; font-size: 0.98rem; border: 2px solid #f1d58f; box-shadow: 0 0 0 4px rgba(255, 228, 160, 0.25), 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+.voice-btn::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); background: rgba(241, 213, 143, 0.55); transition: width 0.25s linear; }
+.voice-btn { isolation: isolate; }
+.voice-label { position: relative; }
+.voice-icon { position: relative; width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: #ffe3a3; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; padding-left: 2px; }
+.voice-btn.on .voice-icon { padding-left: 0; }
+.voice-btn:not(.on) { animation: voicePulse 2.4s ease-in-out infinite; }
+@keyframes voicePulse { 50% { box-shadow: 0 0 0 8px rgba(255, 228, 160, 0.12), 0 6px 16px rgba(0, 0, 0, 0.25); } }
+.voice-none { min-width: 1px; }
 .viewer-end { display: flex; justify-content: center; gap: 8px; padding: 0 12px 12px; flex-wrap: wrap; }
 
 /* 움직임 줄이기 */
@@ -302,3 +315,6 @@ input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent);
   .overlay-page { bottom: 0; padding-bottom: 86px; }
   :root { --tabbar: 78px; }
 }
+
+/* 책을 펼친 동안에는 음악 버튼을 숨겨 책 버튼과 겹치지 않게 */
+body:has(.viewer) .music-chip { display: none; }

@@ -45,6 +45,7 @@ TODO(owner): 옮겨 적은 글자 한 번 확인 · 더포 원문/이미지 사�
 ## 효과음
 `public/sfx/title.mp3` — 첫 화면 로고 노래 (sparkle_title_holy)
 `public/sfx/bgm.mp3` — 배경 음악 「쉴 만한 물가로」 (128kbps로 다시 저장, 반복 재생)
+`public/voice/*.m4a` — 더포 낭독 (앞표지, 1·2·3쪽). 원본 음성 001=앞표지, 003=1쪽, 001(1)=2쪽, 001(3)=3쪽 (001(2)는 3쪽 다시 녹음 전 버전이라 안 씀). TODO(owner): 4쪽·뒷표지 녹음
 `public/sfx/cat-*.mp3` — 새벽빛 우리집(pocket-chapel)에서 쓰던 고양이 소리 그대로.
 
 ## 아직 없는 것

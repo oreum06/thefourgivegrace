@@ -1,15 +1,16 @@
 // 더포(THE FOUR) 콘텐츠 매니페스트 — 단일 출처
+// voice: 낭독 녹음 (public/voice/). 녹음이 없는 쪽은 비워 두면 재생 버튼이 안 보여요. TODO(owner): 4쪽·뒷표지 녹음
 // 본문(accessibleText)은 제공된 북릿 이미지의 글을 한 글자도 바꾸지 않고 옮겨 적은 것이에요.
 // 새 콘텐츠를 넣을 때는 status: 'published', rightsCleared: true 인 것만 화면에 나와요.
 
 export const BOOK_PAGES = [
   {
-    id: 'cover-front', type: 'front-cover', image: 'the-four/cover-front.webp',
+    id: 'cover-front', type: 'front-cover', image: 'the-four/cover-front.webp', voice: 'voice/cover-front.m4a',
     altText: 'THE FOUR 앞표지. 하트, 나누기, 십자가, 물음표 네 개의 기호 아래 “당신에게도 이어지는 오래된 사랑 이야기”',
     accessibleText: 'THE FOUR\n당신에게도 이어지는\n오래된 사랑 이야기',
   },
   {
-    id: 'page-1', type: 'interior', image: 'the-four/page-1.webp', symbol: '♥',
+    id: 'page-1', type: 'interior', image: 'the-four/page-1.webp', symbol: '♥', voice: 'voice/page-1.m4a',
     title: '하나님은 당신을 사랑하십니다',
     altText: '1쪽. 하트 기호와 “하나님은 당신을 사랑하십니다”, 햇살 비치는 들길 그림',
     accessibleText:
@@ -17,7 +18,7 @@ export const BOOK_PAGES = [
     refs: '창세기 1:27, 요한복음 3:16',
   },
   {
-    id: 'page-2', type: 'interior', image: 'the-four/page-2.webp', symbol: '÷',
+    id: 'page-2', type: 'interior', image: 'the-four/page-2.webp', symbol: '÷', voice: 'voice/page-2.m4a',
     title: '사람은 하나님과 나누어졌습니다',
     altText: '2쪽. 나누기 기호와 “사람은 하나님과 나누어졌습니다”, 갈라진 절벽 그림',
     accessibleText:
@@ -25,7 +26,7 @@ export const BOOK_PAGES = [
     refs: '로마서 3:23, 로마서 6:23, 이사야 59:2',
   },
   {
-    id: 'page-3', type: 'interior', image: 'the-four/page-3.webp', symbol: '✝',
+    id: 'page-3', type: 'interior', image: 'the-four/page-3.webp', symbol: '✝', voice: 'voice/page-3.m4a',
     title: '예수님은 우리에게 모든 것을 주셨습니다',
     altText: '3쪽. 십자가 기호와 “예수님은 우리에게 모든 것을 주셨습니다”, 언덕 위 십자가 그림',
     accessibleText:
