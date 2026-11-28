@@ -43,8 +43,10 @@ TODO(owner): 옮겨 적은 글자 한 번 확인 · 더포 원문/이미지 사�
 | `bg/four-4.webp` | 04_green_conservatory.png | 이야기 04 |
 
 ## 효과음
+`public/sfx/title.mp3` — 첫 화면 로고 노래 (sparkle_title_holy)
+`public/sfx/bgm.mp3` — 배경 음악 「쉴 만한 물가로」 (128kbps로 다시 저장, 반복 재생)
 `public/sfx/cat-*.mp3` — 새벽빛 우리집(pocket-chapel)에서 쓰던 고양이 소리 그대로.
 
 ## 아직 없는 것
 - 별사이 로고 (지금은 글자 로고 `✧ 별사이`)
-- 배경음 (기본 꺼짐 원칙 — 승인된 음원이 생기면 추가)
+- (없음)

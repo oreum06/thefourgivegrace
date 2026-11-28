@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { playTitle } from '../lib/titleMusic.js'
+import { bgmEnabled, enterMusic, playTitle } from '../lib/titleMusic.js'
 
 // 처음 들어갈 때: 안방 위로 로고가 빛나며 떠오르고, 노래가 흘러요
 export default function Splash({ onDone, reduceMotion }) {
@@ -8,15 +8,15 @@ export default function Splash({ onDone, reduceMotion }) {
   const leaving = useRef(false)
 
   useEffect(() => {
-    playTitle() // 자동 재생이 허락되면 바로 시작
+    if (bgmEnabled()) playTitle() // 자동 재생이 허락되면 바로 시작 (음악을 꺼 둔 사람은 제외)
     const t = setTimeout(() => setReady(true), reduceMotion ? 300 : 1600)
     return () => clearTimeout(t)
   }, [reduceMotion])
 
-  const enter = async () => {
+  const enter = () => {
     if (leaving.current) return
     leaving.current = true
-    await playTitle() // 누르는 순간 재생 (자동 재생이 막혔던 경우)
+    enterMusic() // 타이틀 → 배경 음악 「쉴 만한 물가로」 (계속 반복)
     onDone()
   }
 

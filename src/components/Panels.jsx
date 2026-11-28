@@ -4,6 +4,7 @@ import { avatarById } from '../data/avatars.js'
 import { backend } from '../lib/backend.js'
 import { AvatarPicker, PROMISES } from './Onboarding.jsx'
 import { checkNickname, CHAT_MAX, NICK_MAX } from '../lib/validate.js'
+import { bgmEnabled, setBgm } from '../lib/titleMusic.js'
 
 // 아래에서 올라오는 시트 (포커스를 안으로 옮기고, 닫으면 돌려놓음)
 export function Sheet({ title, onClose, children, className = '' }) {
@@ -179,6 +180,7 @@ export function MePage({ profile, settings, setSettings, onSaveProfile, blocks, 
   const [avatar, setAvatar] = useState(profile.avatar)
   const [busy, setBusy] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
+  const [bgm, setBgmState] = useState(bgmEnabled)
   const dirty = nickname !== profile.nickname || avatar !== profile.avatar
   const save = async () => {
     const c = checkNickname(nickname)
@@ -211,7 +213,11 @@ export function MePage({ profile, settings, setSettings, onSaveProfile, blocks, 
             <span><b>혼자 머무르기</b><small>다른 사람과 연결하지 않고 조용히 머물러요</small></span>
             <input type="checkbox" role="switch" checked={solo} onChange={onToggleSolo} />
           </label>
-          <Toggle k="muted" label="소리 끄기" desc="고양이 소리 같은 효과음" />
+          <label className="toggle">
+            <span><b>배경 음악</b><small>「쉴 만한 물가로」가 잔잔히 흘러요</small></span>
+            <input type="checkbox" role="switch" checked={bgm} disabled={settings.muted} onChange={(e) => { setBgm(e.target.checked); setBgmState(e.target.checked) }} />
+          </label>
+          <Toggle k="muted" label="소리 모두 끄기" desc="배경 음악과 효과음 모두" />
           <Toggle k="reduceMotion" label="움직임 줄이기" desc="흔들림·튀는 효과를 줄여요" />
         </section>
 

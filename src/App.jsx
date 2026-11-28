@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import Scene from './components/Scene.jsx'
 import Onboarding from './components/Onboarding.jsx'
 import Splash from './components/Splash.jsx'
-import { isPlaying, onMusicChange, stopTitle } from './lib/titleMusic.js'
+import { bgmEnabled, isPlaying, onMusicChange, setBgm, startBgmOnFirstTouch, stopAll } from './lib/titleMusic.js'
 import { BookViewer, StoryPage, TheFourList } from './components/TheFour.jsx'
 import { AdminPage, ChatInput, ChatSheet, MePage, PeerMenu } from './components/Panels.jsx'
 import { CONFIG } from './config.js'
@@ -54,7 +54,7 @@ export default function App() {
     muted: false,
     reduceMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false,
   })
-  const setSettings = (s) => { setSettingsState(s); store.set('settings', s); setMuted(s.muted); if (s.muted) stopTitle(400) }
+  const setSettings = (s) => { setSettingsState(s); store.set('settings', s); setMuted(s.muted); if (s.muted) stopAll(); else if (bgmEnabled()) setBgm(true) }
   useEffect(() => { setMuted(settings.muted) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [toast, setToast] = useState(null)
@@ -79,6 +79,8 @@ export default function App() {
 
   // 처음 들어갈 때 로고 + 노래 (한 번 방문에 한 번)
   const [splash, setSplash] = useState(() => { try { return !sessionStorage.getItem('byeolsai:splashed') } catch { return true } })
+  // 로고 화면이 없을 때(같은 방문 중 새로고침): 첫 터치에 배경 음악
+  useEffect(() => { if (!splash) startBgmOnFirstTouch() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const endSplash = () => { try { sessionStorage.setItem('byeolsai:splashed', '1') } catch { /* noop */ } setSplash(false) }
   const overlay = (
     <>
@@ -110,13 +112,22 @@ export default function App() {
 }
 
 // 노래가 흐르는 동안 작게 보이는 "음악 끄기"
+// 배경 음악 켜기/끄기 (선택은 기억해 둠)
 function MusicChip({ top }) {
   const [on, setOn] = useState(isPlaying)
-  useEffect(() => onMusicChange(setOn), [])
-  if (!on) return null
+  const [, force] = useState(0)
+  useEffect(() => onMusicChange((v) => { setOn(v); force((n) => n + 1) }), [])
+  if (on) {
+    return (
+      <button className={`music-chip ${top ? 'top' : ''}`} onClick={() => setBgm(false)} aria-label="배경 음악 끄기">
+        <span className="eq" aria-hidden><i /><i /><i /></span>음악 끄기
+      </button>
+    )
+  }
+  if (bgmEnabled()) return null // 첫 터치를 기다리는 중
   return (
-    <button className={`music-chip ${top ? 'top' : ''}`} onClick={() => stopTitle()} aria-label="음악 끄기">
-      <span className="eq" aria-hidden><i /><i /><i /></span>음악 끄기
+    <button className={`music-chip off ${top ? 'top' : ''}`} onClick={() => setBgm(true)} aria-label="배경 음악 켜기">
+      ♪ 음악 켜기
     </button>
   )
 }

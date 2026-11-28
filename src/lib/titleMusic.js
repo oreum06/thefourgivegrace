@@ -1,41 +1,108 @@
-// 처음 들어갈 때 흐르는 노래 (public/sfx/title.mp3)
-// 브라우저는 사용자가 한 번 누르기 전에는 소리를 막는 경우가 많아요 → 막히면 누를 때 다시 재생
+// 음악
+// - 타이틀: 첫 화면 로고와 함께 (public/sfx/title.mp3)
+// - 배경 음악: 들어간 뒤 계속 반복 (public/sfx/bgm.mp3 「쉴 만한 물가로」) — 기본으로 켜짐
+// 브라우저는 사용자가 한 번 누르기 전에는 소리를 막는 경우가 많아요 → 첫 터치 때 시작
 import { isMuted } from './sfx.js'
+import { store } from './store.js'
 
-let audio = null
-let fadeTimer = null
+const VOL = { title: 0.55, bgm: 0.4 }
+const tracks = {}
+const fades = {}
 const listeners = new Set()
 const emit = () => listeners.forEach((f) => f(isPlaying()))
 
-export const isPlaying = () => !!audio && !audio.paused && !audio.ended
-
+export const bgmEnabled = () => store.get('bgm', true)
+export const isPlaying = () => Object.values(tracks).some((a) => !a.paused && !a.ended)
 export function onMusicChange(f) { listeners.add(f); return () => listeners.delete(f) }
 
-export async function playTitle() {
-  if (isMuted()) return false
+function track(name) {
+  if (!tracks[name]) {
+    const a = new Audio(`sfx/${name}.mp3`)
+    a.preload = name === 'title' ? 'auto' : 'none'
+    a.loop = name === 'bgm'
+    a.volume = 0
+    for (const ev of ['play', 'pause', 'ended']) a.addEventListener(ev, emit)
+    tracks[name] = a
+  }
+  return tracks[name]
+}
+
+function fade(name, to, ms, then) {
+  const a = tracks[name]
+  if (!a) return
+  clearInterval(fades[name])
+  const from = a.volume
+  const steps = Math.max(1, Math.round(ms / 50))
+  let i = 0
+  fades[name] = setInterval(() => {
+    i++
+    a.volume = Math.min(1, Math.max(0, from + ((to - from) * i) / steps))
+    if (i >= steps) { clearInterval(fades[name]); then?.() }
+  }, 50)
+}
+
+async function start(name) {
+  const a = track(name)
+  if (!a.paused && !a.ended) return true
   try {
-    if (!audio) {
-      audio = new Audio('sfx/title.mp3')
-      audio.preload = 'auto'
-      audio.volume = 0.55
-      audio.addEventListener('play', emit)
-      audio.addEventListener('pause', emit)
-      audio.addEventListener('ended', emit)
-    }
-    if (isPlaying()) return true
-    clearInterval(fadeTimer)
-    audio.volume = 0.55
-    await audio.play()
+    a.volume = 0
+    await a.play()
+    fade(name, VOL[name], 1200)
     return true
   } catch { return false } // 자동 재생이 막힘
 }
 
-export function stopTitle(fadeMs = 1200) {
-  if (!audio || audio.paused) return
-  clearInterval(fadeTimer)
-  const step = audio.volume / Math.max(1, fadeMs / 50)
-  fadeTimer = setInterval(() => {
-    if (audio.volume - step <= 0.01) { clearInterval(fadeTimer); audio.pause(); audio.volume = 0.55 }
-    else audio.volume -= step
-  }, 50)
+function stop(name, ms = 1200) {
+  const a = tracks[name]
+  if (!a || a.paused) return
+  fade(name, 0, ms, () => a.pause())
+}
+
+// 첫 화면: 타이틀 노래
+export function playTitle() {
+  if (isMuted()) return Promise.resolve(false)
+  return start('title')
+}
+
+// 로고를 누를 때
+// - 타이틀이 이미 흐르는 중이면 → 바로 배경 음악으로 부드럽게 넘어감
+// - 자동 재생이 막혀 타이틀을 못 들었으면 → 지금 타이틀을 틀고, 끝나면 배경 음악으로
+export async function enterMusic() {
+  if (isMuted()) return
+  const t = tracks.title
+  if (t && !t.paused && !t.ended) { startBgm(); return }
+  if (!bgmEnabled()) return // 음악을 꺼 둔 사람에게는 틀지 않음
+  const ok = await playTitle()
+  if (!ok) { startBgm(); return }
+  const a = tracks.title
+  const onEnd = () => { a.removeEventListener('ended', onEnd); if (bgmEnabled()) startBgm() }
+  a.addEventListener('ended', onEnd)
+}
+
+// 타이틀 → 배경 음악으로 부드럽게 넘어감
+export function startBgm() {
+  stop('title', 1500)
+  if (isMuted() || !bgmEnabled()) return Promise.resolve(false)
+  return start('bgm')
+}
+
+// 음악 끄기 / 켜기 (기억해 둠)
+export function setBgm(on) {
+  store.set('bgm', !!on)
+  if (on) startBgm()
+  else { stop('title', 600); stop('bgm', 600) }
+  emit()
+}
+
+export function stopAll(ms = 400) { stop('title', ms); stop('bgm', ms) }
+
+// 로고 화면을 건너뛴 경우(같은 방문 중 새로고침 등): 첫 터치 때 배경 음악 시작
+export function startBgmOnFirstTouch() {
+  const go = () => {
+    window.removeEventListener('pointerdown', go, true)
+    window.removeEventListener('keydown', go, true)
+    startBgm()
+  }
+  window.addEventListener('pointerdown', go, true)
+  window.addEventListener('keydown', go, true)
 }
