@@ -172,7 +172,7 @@ export const backend = {
       const sb = await getClient()
       const { error } = await sb.rpc('delete_my_data', { p_confirm: '삭제합니다' })
       if (error) throw fromPg(error)
-      await sb.auth.signOut()
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {}) // 계정은 이미 지워졌으니 이 기기에서만 정리
     }
     store.clearAll()
   },

@@ -64,12 +64,16 @@ async function joinLive({ room, me, onPeers, onEvent, onStatus }) {
       }
       const newcomer = Object.keys(next).some((k) => k !== id && !online[k])
       online = next
-      for (const k of Object.keys(states)) if (!online[k]) delete states[k]
       flush()
-      if (newcomer) setTimeout(sendState, 200 + Math.random() * 600) // 새로 온 사람에게 내 자리 알려 주기
+      // 새로 온 사람에게 내 자리 알려 주고, 그 사람 자리도 다시 물어봄
+      if (newcomer) setTimeout(() => { sendState(); send('hi', {}) }, 200 + Math.random() * 600)
+      // 떠난 사람 정리 (조금 늦게 — 막 들어온 사람의 위치를 지우지 않게)
+      setTimeout(() => { for (const k of Object.keys(states)) if (!online[k]) delete states[k] }, 5000)
     })
     c.on('broadcast', { event: 'st' }, ({ payload }) => {
-      if (!payload || payload.id === id || !online[payload.id]) return
+      // 아직 접속 목록에 안 들어온 사람의 위치도 받아 둠 (목록이 조금 늦게 올 수 있어요). 화면에는 목록에 있는 사람만.
+      if (!payload || payload.id === id || typeof payload.id !== 'string') return
+      if (!online[payload.id] && Object.keys(states).length > CONFIG.roomCapacity * 3) return
       const s = sanitizeState(payload.s)
       if (!s) return
       states[payload.id] = s
