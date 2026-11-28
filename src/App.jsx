@@ -519,6 +519,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
     if (s.action === 'the-four') { setViewer('table'); return }
     if (s.action.startsWith('go:')) { if (leashedDog) tryChangeRoom(); else setTimeout(() => changeRoom(s.action.slice(3)), 450); return }
     if (s.action === 'stream') {
+      playSfx('stream', 0.7)
       const id = Math.random()
       setObjBubble({ id, text: '졸졸졸… 🐟', x: (s.x0 + s.x1) / 2, y: s.y0 })
       setTimeout(() => setObjBubble((b) => (b?.id === id ? null : b)), 2200)
