@@ -6,7 +6,7 @@ import { isMuted } from './sfx.js'
 import { store } from './store.js'
 
 const VOL = { title: 0.55, bgm: 0.4 }
-const DUCK = 0.06 // 목소리 낭독 중에는 음악을 아주 작게
+const DUCK = 0.2 // 목소리 낭독 중: 음악이 목소리 아래에 잔잔히 깔리도록 (목소리보다 약 12dB 작게)
 let ducked = false
 const tracks = {}
 const fades = {}
@@ -96,10 +96,23 @@ export function setBgm(on) {
   emit()
 }
 
-// 더포 목소리가 나오는 동안 음악 소리를 줄였다가 다시 키움
+// 더포 목소리가 나오는 동안: 「쉴 만한 물가로」를 목소리 아래에 잔잔히 깔아 줌
+// - 음악을 꺼 둔 사람도 낭독 중에는 함께 흐르고, 낭독이 끝나면 다시 꺼짐
+// - '소리 모두 끄기'를 켠 사람은 목소리만
 export function duckMusic(on) {
   ducked = !!on
-  for (const [name, a] of Object.entries(tracks)) if (!a.paused) fade(name, on ? DUCK : VOL[name], on ? 400 : 1200)
+  if (on) {
+    stop('title', 600)
+    if (isMuted()) return
+    const b = tracks.bgm
+    if (b && !b.paused) fade('bgm', DUCK, 500)
+    else start('bgm')
+  } else {
+    const b = tracks.bgm
+    if (!b || b.paused) return
+    if (bgmEnabled() && !isMuted()) fade('bgm', VOL.bgm, 1500)
+    else stop('bgm', 1500)
+  }
 }
 
 export function stopAll(ms = 400) { stop('title', ms); stop('bgm', ms) }

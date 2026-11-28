@@ -2,7 +2,7 @@
 import { store } from './store.js'
 
 const cache = {}
-export const isMuted = () => store.get('muted', false)
+export const isMuted = () => store.get('muted', store.get('settings')?.muted ?? false)
 export const setMuted = (m) => store.set('muted', !!m)
 
 export function playSfx(name, volume = 0.6) {
