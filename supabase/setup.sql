@@ -106,7 +106,8 @@ create policy "blocks: 고치기" on public.blocks for update to authenticated u
 create policy "blocks: 지우기" on public.blocks for delete to authenticated using (blocker_id = auth.uid());
 -- reports / admins / moderation_actions / profiles 쓰기: 정책 없음 = 직접 접근 불가 (함수로만)
 
-revoke all on public.profiles, public.admins, public.messages, public.blocks, public.reports, public.moderation_actions from anon;
+-- (프로젝트를 만들 때 "Grant API access to new tables automatically"가 켜져 있어도 안전하도록 먼저 모두 거둬들임)
+revoke all on public.profiles, public.admins, public.messages, public.blocks, public.reports, public.moderation_actions from anon, authenticated;
 grant select on public.messages, public.profiles to authenticated;
 grant select, insert, update, delete on public.blocks to authenticated;
 
