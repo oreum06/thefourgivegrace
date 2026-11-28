@@ -4,8 +4,10 @@
 // ⚠️ service_role / secret 키는 절대 넣지 마세요. publishable(anon) 키만 넣어요.
 export const CONFIG = {
   appName: '별사이',
-  supabaseUrl: import.meta.env.VITE_SUPABASE_URL || '',
-  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+  // 주소 끝에 /rest/v1/ 등이 붙어 있어도 괜찮게 (Data API 화면에서 복사하면 붙어 있어요)
+  supabaseUrl: (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/(rest|auth)\/v1\/?.*$/, '').replace(/\/+$/, ''),
+
+  supabaseAnonKey: (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim(),
 
   // 운영자가 없을 때 소통(채팅)을 잠시 끄고 싶으면 GitHub Variable SOCIAL_ENABLED=false
   socialEnabled: (import.meta.env.VITE_SOCIAL_ENABLED ?? 'true') !== 'false',
