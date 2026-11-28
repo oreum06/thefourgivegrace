@@ -25,7 +25,7 @@ const shadowVariants = {
 }
 
 export default function Avatar({ room, data, reduceMotion, onSelect }) {
-  const { x, y, avatar, nickname, bubble, hopAt, isMe } = data
+  const { x, y, avatar, nickname, lines, emote, hopAt, isMe } = data
   const [prev, setPrev] = useState({ x, y })
   const [walk, setWalk] = useState(null)
   const [facingLeft, setFacingLeft] = useState(false)
@@ -84,17 +84,47 @@ export default function Avatar({ room, data, reduceMotion, onSelect }) {
         />
       )}
       <div className={`av-name ${isMe ? 'me' : ''}`}>{isMe ? '나 · ' : ''}{nickname}</div>
+      {/* 채팅 말풍선: 새 말은 아래에 한 줄씩 */}
       <AnimatePresence>
-        {bubble && (
+        {lines?.length > 0 && (
           <motion.div
-            key={bubble.id}
-            className={`av-bubble ${bubble.emote ? 'emote' : ''}`}
-            initial={{ opacity: 0, y: 8, scale: 0.8 }}
+            key="talk"
+            className="av-bubble"
+            layout
+            initial={{ opacity: 0, y: 8, scale: 0.85 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.9 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 26 }}
           >
-            {bubble.text}
+            <AnimatePresence initial={false}>
+              {lines.map((l) => (
+                <motion.p
+                  key={l.key}
+                  className="av-line"
+                  layout
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  {l.text}
+                </motion.p>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* 감정 표현은 따로 작게 */}
+      <AnimatePresence>
+        {emote && (
+          <motion.div
+            key={emote.key}
+            className={`av-emote ${lines?.length ? 'side' : ''}`}
+            initial={{ opacity: 0, y: 8, scale: 0.7 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+          >
+            {emote.text}
           </motion.div>
         )}
       </AnimatePresence>

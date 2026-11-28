@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Scene from './components/Scene.jsx'
 import Onboarding from './components/Onboarding.jsx'
+import Splash from './components/Splash.jsx'
+import { isPlaying, onMusicChange, stopTitle } from './lib/titleMusic.js'
 import { BookViewer, StoryPage, TheFourList } from './components/TheFour.jsx'
 import { AdminPage, ChatInput, ChatSheet, MePage, PeerMenu } from './components/Panels.jsx'
 import { CONFIG } from './config.js'
@@ -39,7 +41,8 @@ const CAT = [
   { text: '고롱고롱…', sound: 'cat-purr' },
   { text: '냥! 🐾', sound: 'cat-nyang' },
 ]
-const readMs = (t) => Math.min(10000, Math.max(5000, 3500 + [...t].length * 80))
+const BUBBLE_MS = 20000 // 말풍선은 20초 머물러요
+const BUBBLE_LINES = 4 // 한 사람 말풍선에 최대 4줄 (새 말은 아래에 추가)
 
 export default function App() {
   const [path, go] = useRoute()
@@ -51,7 +54,7 @@ export default function App() {
     muted: false,
     reduceMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false,
   })
-  const setSettings = (s) => { setSettingsState(s); store.set('settings', s); setMuted(s.muted) }
+  const setSettings = (s) => { setSettingsState(s); store.set('settings', s); setMuted(s.muted); if (s.muted) stopTitle(400) }
   useEffect(() => { setMuted(settings.muted) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [toast, setToast] = useState(null)
@@ -64,7 +67,7 @@ export default function App() {
   const enter = async (p) => {
     await backend.init()
     const saved = await backend.saveProfile(p)
-    const next = { ...saved, agreed: p.agreed }
+    const next = { ...saved }
     store.set('profile', next)
     store.set('solo', p.mode === 'solo')
     setProfile(next)
@@ -74,9 +77,19 @@ export default function App() {
   const isFour = path.startsWith('/the-four')
   const guest = !profile
 
+  // 처음 들어갈 때 로고 + 노래 (한 번 방문에 한 번)
+  const [splash, setSplash] = useState(() => { try { return !sessionStorage.getItem('byeolsai:splashed') } catch { return true } })
+  const endSplash = () => { try { sessionStorage.setItem('byeolsai:splashed', '1') } catch { /* noop */ } setSplash(false) }
+  const overlay = (
+    <>
+      <AnimatePresence>{splash && <Splash key="splash" onDone={endSplash} reduceMotion={settings.reduceMotion} />}</AnimatePresence>
+      {!splash && <MusicChip top={guest} />}
+    </>
+  )
+
   // 손님(아직 입장 전): 더포만 자유롭게
   if (guest && !isFour) {
-    return <Onboarding initial={store.get('profile')} onDone={enter} onBrowseFour={() => go('/the-four')} />
+    return <>{overlay}<Onboarding initial={store.get('profile')} onDone={enter} onBrowseFour={() => go('/the-four')} /></>
   }
 
   return (
@@ -91,7 +104,20 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      {overlay}
     </World>
+  )
+}
+
+// 노래가 흐르는 동안 작게 보이는 "음악 끄기"
+function MusicChip({ top }) {
+  const [on, setOn] = useState(isPlaying)
+  useEffect(() => onMusicChange(setOn), [])
+  if (!on) return null
+  return (
+    <button className={`music-chip ${top ? 'top' : ''}`} onClick={() => stopTitle()} aria-label="음악 끄기">
+      <span className="eq" aria-hidden><i /><i /><i /></span>음악 끄기
+    </button>
   )
 }
 
@@ -104,7 +130,8 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   const [solo, setSolo] = useState(() => store.get('solo', false))
   const [status, setStatus] = useState('idle') // connecting | live | reconnecting | full | error
   const [peers, setPeers] = useState({})
-  const [bubbles, setBubbles] = useState({})
+  const [bubbles, setBubbles] = useState({}) // id -> [{ key, text }]
+  const [emoteBubbles, setEmoteBubbles] = useState({}) // id -> { key, text }
   const [hops, setHops] = useState({})
   const [effects, setEffects] = useState([])
   const [objBubble, setObjBubble] = useState(null)
@@ -145,10 +172,20 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   }, [guest, toast])
 
   // ---------- 작은 도우미 ----------
-  const say = useCallback((id, text, ms, emote) => {
-    const bid = Math.random()
-    setBubbles((b) => ({ ...b, [id]: { text, id: bid, emote } }))
-    setTimeout(() => setBubbles((b) => (b[id]?.id === bid ? { ...b, [id]: null } : b)), ms)
+  // 채팅: 같은 사람이 더 말하면 아래에 한 줄씩 쌓이고, 줄마다 20초 뒤 사라짐
+  const say = useCallback((id, text) => {
+    const key = Math.random()
+    setBubbles((b) => ({ ...b, [id]: [...(b[id] || []), { key, text }].slice(-BUBBLE_LINES) }))
+    setTimeout(() => setBubbles((b) => {
+      const rest = (b[id] || []).filter((l) => l.key !== key)
+      return { ...b, [id]: rest.length ? rest : undefined }
+    }), BUBBLE_MS)
+  }, [])
+  // 감정 표현: 채팅과 따로, 짧게
+  const sayEmote = useCallback((id, text) => {
+    const key = Math.random()
+    setEmoteBubbles((b) => ({ ...b, [id]: { key, text } }))
+    setTimeout(() => setEmoteBubbles((b) => (b[id]?.key === key ? { ...b, [id]: undefined } : b)), 3000)
   }, [])
   const burst = useCallback((id, emoji) => {
     const p = id === backend.userId ? posRef.current : peersRef.current[id]
@@ -161,10 +198,10 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   const showEmote = useCallback((id, kind) => {
     const e = EMOTES[kind]
     if (!e || blockedRef.current.has(id)) return
-    say(id, e.text, 3000, true)
+    sayEmote(id, e.text)
     burst(id, e.emoji)
     if (e.hop) setHops((h) => ({ ...h, [id]: Date.now() }))
-  }, [say, burst])
+  }, [sayEmote, burst])
   const emote = useCallback((kind) => {
     const now = Date.now()
     if (now - lastEmote.current < CONFIG.emoteCooldownMs) return
@@ -215,7 +252,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
         if (i >= 0) { const c = [...list]; c[i] = m; return c }
         return [...list, m].slice(-CONFIG.recentMessages)
       })
-      if (m.author_id !== backend.userId && !blockedRef.current.has(m.author_id)) say(m.author_id, m.body, readMs(m.body))
+      if (m.author_id !== backend.userId && !blockedRef.current.has(m.author_id)) say(m.author_id, m.body)
     }).then((u) => { if (alive) unsub = u; else u() })
     return () => { alive = false; unsub?.() }
   }, [together, roomId, say])
@@ -231,7 +268,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
         const without = l.filter((x) => x.id !== requestId)
         return without.some((x) => x.id === m.id) ? without : [...without, m].slice(-CONFIG.recentMessages)
       })
-      say(backend.userId, m.body, readMs(m.body))
+      say(backend.userId, m.body)
       return true
     } catch (e) {
       setMessages((l) => l.filter((x) => x.id !== requestId))
@@ -312,10 +349,10 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
 
   // ---------- 화면에 그릴 사람들 ----------
   const avatars = guest ? [] : [
-    { id: backend.userId || 'me', isMe: true, ...pos, avatar: profile.avatar, nickname: profile.nickname, bubble: bubbles[backend.userId], hopAt: hops[backend.userId] },
+    { id: backend.userId || 'me', isMe: true, ...pos, avatar: profile.avatar, nickname: profile.nickname, lines: bubbles[backend.userId], emote: emoteBubbles[backend.userId], hopAt: hops[backend.userId] },
     ...Object.entries(peers)
       .filter(([id]) => !blockedIds.has(id))
-      .map(([id, p]) => ({ id, ...p, bubble: bubbles[id], hopAt: hops[id] })),
+      .map(([id, p]) => ({ id, ...p, lines: bubbles[id], emote: emoteBubbles[id], hopAt: hops[id] })),
   ]
   const visibleMessages = messages.filter((m) => !blockedIds.has(m.author_id))
   const visiblePeers = Object.fromEntries(Object.entries(peers).filter(([id]) => !blockedIds.has(id)))
