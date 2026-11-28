@@ -42,6 +42,17 @@ const CAT = [
   { text: '고롱고롱…', sound: 'cat-purr' },
   { text: '냥! 🐾', sound: 'cat-nyang' },
 ]
+// 산책 목줄 길이 (그림 높이 기준 거리). 이 안에서는 강아지 마음대로, 넘어가면 주인 쪽으로 당겨져요
+const LEASH = 0.34
+// center에서 len보다 멀면 원 둘레(또는 그 안쪽 ratio)로 끌어옴
+function withinLeash(r, center, p, len, ratio = 1) {
+  const k = r.w / r.h
+  const vx = (p.x - center.x) * k, vy = p.y - center.y
+  const d = Math.hypot(vx, vy)
+  if (d <= len) return { p, pulled: false }
+  const t = (len * ratio) / d
+  return { p: walkable(r, { x: center.x + (vx * t) / k, y: center.y + vy * t }), pulled: true }
+}
 const BUBBLE_MS = 20000 // 말풍선은 20초 머물러요
 const BUBBLE_LINES = 4 // 한 사람 말풍선에 최대 4줄 (새 말은 아래에 추가)
 
@@ -367,27 +378,24 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
   // 내가 직접 움직일 때: 산책 중인 강아지는 사람을 따라가요
   const lastLeashTip = useRef(0)
   const userMove = useCallback((p) => {
-    if (walkRef.current?.role === 'dog') {
-      if (Date.now() - lastLeashTip.current > 4000) { lastLeashTip.current = Date.now(); toast(`산책 중에는 ${walkRef.current.nickname}님을 따라가요. 그만하려면 '산책 그만하기'`) }
+    const w = walkRef.current
+    const owner = w?.role === 'dog' ? peersRef.current[w.with] : null
+    if (owner) {
+      // 줄 길이 안에서는 마음대로, 더 가려고 하면 줄 끝에서 멈춤
+      const { p: q, pulled } = withinLeash(roomById(roomRef.current), owner, p, LEASH)
+      if (pulled && Date.now() - lastLeashTip.current > 3500) { lastLeashTip.current = Date.now(); toast(`줄이 팽팽해요! 🐾 ${w.nickname}님 근처에서 놀아요`) }
+      moveTo(q)
       return
     }
     moveTo(p)
   }, [moveTo, toast])
 
-  // 강아지: 산책 상대(사람)의 뒤를 졸졸 따라감 — 내 위치는 내가 정해서 알림
+  // 강아지: 주인이 줄 길이보다 멀어지면 주인 쪽으로 당겨짐 (줄 안에서는 그대로) — 내 위치는 내가 정해서 알림
   const partner = walk ? peers[walk.with] : null
   useEffect(() => {
     if (walk?.role !== 'dog' || !partner) return
-    const r = roomById(roomRef.current)
-    const k = r.w / r.h // 가로 비율 보정 (그림 높이 기준 거리)
-    const me = posRef.current
-    let vx = (me.x - partner.x) * k, vy = (me.y - partner.y) * 0.35 // 앞뒤보다 옆으로 나란히
-    const dist = Math.hypot(vx, vy)
-    const GAP = 0.11
-    if (dist < GAP + 0.02) return
-    if (dist < 0.001) { vx = -1; vy = 0 }
-    const len = Math.hypot(vx, vy) || 1
-    moveTo(walkable(r, { x: partner.x + (vx / len) * GAP / k, y: partner.y + (vy / len) * GAP }))
+    const { p, pulled } = withinLeash(roomById(roomRef.current), partner, posRef.current, LEASH, 0.8)
+    if (pulled) moveTo(p)
   }, [walk?.role, partner?.x, partner?.y]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 상대가 12초 넘게 안 보이면 (연결 끊김·나감) 산책 끝
@@ -451,7 +459,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
 
   const onSpot = (s) => {
     const leashedDog = walkRef.current?.role === 'dog'
-    if (!leashedDog) moveTo(walkable(room, s.stand))
+    userMove(walkable(room, s.stand))
     if (s.action === 'the-four') { setViewer('table'); return }
     if (s.action.startsWith('go:')) { if (leashedDog) tryChangeRoom(); else setTimeout(() => changeRoom(s.action.slice(3)), 450); return }
     if (s.action === 'cat') {
@@ -511,7 +519,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
       {!guest && (
         <div className="world" aria-hidden={tab !== 'home'}>
           <Scene
-            room={room} avatars={avatars} myPos={pos} onMove={userMove} onSpot={onSpot} leashes={leashes}
+            room={room} avatars={avatars} myPos={pos} onMove={userMove} onSpot={onSpot} leashes={leashes} leashLen={LEASH}
             onSelectPeer={(p) => setPeerMenu(p)} effects={effects} objBubble={objBubble}
             reduceMotion={settings.reduceMotion} bottomGap={150}
           />

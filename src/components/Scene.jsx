@@ -23,7 +23,7 @@ function useLayout(room, bottomGap) {
   return { vp, avail, sw: room.w * scale, sh: room.h * scale }
 }
 
-export default function Scene({ room, avatars, myPos, onMove, onSpot, onSelectPeer, effects, objBubble, reduceMotion, bottomGap, dim, leashes = [] }) {
+export default function Scene({ room, avatars, myPos, onMove, onSpot, onSelectPeer, effects, objBubble, reduceMotion, bottomGap, dim, leashes = [], leashLen = 0.34 }) {
   const { vp, avail, sw, sh } = useLayout(room, bottomGap)
   const sceneRef = useRef(null)
   const [marks, setMarks] = useState([])
@@ -94,7 +94,7 @@ export default function Scene({ room, avatars, myPos, onMove, onSpot, onSelectPe
           <Avatar key={a.id} room={room} data={a} reduceMotion={reduceMotion} onSelect={a.isMe ? null : () => onSelectPeer(a)} />
         ))}
 
-        <Leash pairs={leashes} sceneRef={sceneRef} />
+        <Leash pairs={leashes} sceneRef={sceneRef} length={leashLen} />
 
         <AnimatePresence>
           {marks.map((m) => (

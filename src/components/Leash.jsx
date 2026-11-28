@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 // 산책 목줄: 사람의 손 → 강아지 목걸이를 잇는 줄
 // 아바타는 걷고 둥실거리며 계속 움직이니까, 매 프레임 실제 그림 위치를 읽어서 다시 그려요.
-export default function Leash({ pairs, sceneRef }) {
+export default function Leash({ pairs, sceneRef, length = 0.34 }) {
   const pathRefs = useRef({})
 
   useEffect(() => {
@@ -26,7 +26,10 @@ export default function Leash({ pairs, sceneRef }) {
           const hy = h.top + h.height * 0.56 - sr.top
           const dx = d.left + d.width / 2 + (toRight ? -0.06 : 0.06) * d.width - sr.left
           const dy = d.top + d.height * 0.64 - sr.top
-          const sag = Math.min(60, Math.hypot(dx - hx, dy - hy) * 0.22 + 6) // 줄이 살짝 늘어지게
+          // 줄이 남으면 축 늘어지고, 끝까지 당겨지면 팽팽하게
+          const L = length * sr.height * 1.15
+          const chord = Math.hypot(dx - hx, dy - hy)
+          const sag = Math.max(3, Math.min(120, Math.sqrt(Math.max(0, L * L - chord * chord)) * 0.42))
           const path = `M${hx.toFixed(1)},${hy.toFixed(1)} Q${((hx + dx) / 2).toFixed(1)},${(Math.max(hy, dy) + sag).toFixed(1)} ${dx.toFixed(1)},${dy.toFixed(1)}`
           el.forEach((p) => p.setAttribute('d', path))
         }
@@ -35,7 +38,7 @@ export default function Leash({ pairs, sceneRef }) {
     }
     tick()
     return () => cancelAnimationFrame(raf)
-  }, [pairs, sceneRef])
+  }, [pairs, sceneRef, length])
 
   if (!pairs.length) return null
   return (
