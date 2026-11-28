@@ -533,6 +533,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
       setTimeout(() => setObjBubble((b) => (b?.id === id ? null : b)), 2200)
       return
     }
+    if (s.action === 'fire') playSfx('fire', 0.7) // 장작 타는 소리 (누른 사람에게)
     if (EMOTES[s.action]) setTimeout(() => emote(s.action), 500)
   }
 

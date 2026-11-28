@@ -53,6 +53,7 @@ TODO(owner): 옮겨 적은 글자 한 번 확인 · 더포 원문/이미지 사�
 `public/sfx/bgm.mp3` — 배경 음악 「쉴 만한 물가로」 (128kbps로 다시 저장, 반복 재생)
 `public/voice/*.m4a` — 더포 낭독 (앞표지, 1·2·3쪽). 원본 음성 001=앞표지, 003=1쪽, 001(1)=2쪽, 001(3)=3쪽 (001(2)는 3쪽 다시 녹음 전 버전이라 안 씀). TODO(owner): 4쪽·뒷표지 녹음
 `public/sfx/dog-*.mp3` — 삽살개 소리 (음량 맞춤): letswalk=01_idle(산책하자), wave=02_puppy_mungmung(앞발 인사), sleep=03_sleep(잠들 때), letswalk3=06_play_bow(30초 안에 산책하자 세 번째)
+`public/sfx/fire.mp3` — 안방 벽난로를 누를 때 장작 타는 소리 (음량 키우고 끝을 부드럽게)
 `public/sfx/stream.mp3` — 산책길 시냇물을 누를 때 나는 소리 (작게 녹음돼 있어 음량을 키우고 앞뒤를 부드럽게)
 `public/sfx/cat-*.mp3` — 새벽빛 우리집(pocket-chapel)에서 쓰던 고양이 소리 그대로.
 
