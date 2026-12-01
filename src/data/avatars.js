@@ -23,10 +23,10 @@ const DOG_POSES = ['idle', 'wave', 'sleep', 'run', 'tilt', 'bow']
 const DOG_KITS = {
   // 삽살개: 자세 6가지 × 목걸이 있음/없음 (산책할 때 목걸이 버전)
   sapsal: (pose, collar) => `avatars/sapsal/${collar ? 'collar' : 'plain'}-${DOG_POSES.includes(pose) ? pose : 'idle'}.webp`,
-  // 말티즈: 걷기·산책하자는 달리는 그림, 나머지는 앉은 그림
-  maltese: (pose) => `avatars/maltese/${pose === 'run' || pose === 'bow' ? 'run' : 'idle'}.webp`,
-  // 도베르만: 인사는 손 흔드는 그림, 걷기·산책하자는 달리는 그림, 나머지는 앉은 그림
-  doberman: (pose) => `avatars/doberman/${pose === 'wave' ? 'wave' : pose === 'run' || pose === 'bow' ? 'run' : 'idle'}.webp`,
+  // 말티즈: 걷기·산책하자는 달리는 그림, 잘 때는 자는 그림, 나머지는 앉은 그림
+  maltese: (pose) => `avatars/maltese/${pose === 'run' || pose === 'bow' ? 'run' : pose === 'sleep' ? 'sleep' : 'idle'}.webp`,
+  // 도베르만: 인사는 손 흔드는 그림, 걷기·산책하자는 달리는 그림, 잘 때는 자는 그림, 나머지는 앉은 그림
+  doberman: (pose) => `avatars/doberman/${pose === 'wave' ? 'wave' : pose === 'run' || pose === 'bow' ? 'run' : pose === 'sleep' ? 'sleep' : 'idle'}.webp`,
 }
 const kitOf = (id) => AVATARS.find((a) => a.id === id)?.dog
 export const isDog = (id) => !!kitOf(id)

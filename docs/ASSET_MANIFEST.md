@@ -23,9 +23,9 @@
 | avatar-08 | 08_꿈결_같은_봄_시골_소녀.png | 봄 시골 소녀 |
 | avatar-09 | 대화에 첨부된 삽살개 그림 (이미 투명 배경) | 삽살개 — 네 발 강아지라 키를 62%로 그려요 (`scale`) |
 
-| avatar-10 | 대화에 첨부된 말티즈 그림 2장 (앉기·달리기, 둘 다 목걸이) | 말티즈 — `public/avatars/maltese/{idle,run}.webp`, 걷기·산책하자=run, 나머지=idle |
+| avatar-10 | 대화에 첨부된 말티즈 그림 2장 (앉기·달리기, 둘 다 목걸이) | 말티즈 — `public/avatars/maltese/{idle,run,sleep}.webp`, 걷기·산책하자=run, 잠=sleep, 나머지=idle |
 
-| avatar-11 | 대화에 첨부된 도베르만 그림 3장 (앉기·손 인사·달리기, 목걸이) | 도베르만 — `public/avatars/doberman/{idle,wave,run}.webp` |
+| avatar-11 | 대화에 첨부된 도베르만 그림 3장 (앉기·손 인사·달리기, 목걸이) | 도베르만 — `public/avatars/doberman/{idle,wave,run,sleep}.webp` (자는 그림은 바닥에 닿도록 아래로 맞춤) |
 
 ### 삽살개 자세 (`sapsal_without_collar.zip`, `sapsal_with_collar.zip`)
 `public/avatars/sapsal/{plain|collar}-{idle|wave|sleep|run|tilt|bow}.webp` — 12장을 모두 같은 틀(1254×1240)로 잘라 자세가 바뀌어도 크기가 그대로예요.
