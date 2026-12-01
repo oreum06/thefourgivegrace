@@ -216,7 +216,7 @@ export function MePage({ profile, settings, setSettings, onSaveProfile, blocks, 
             <input type="checkbox" role="switch" checked={solo} onChange={onToggleSolo} />
           </label>
           <label className="toggle">
-            <span><b>배경 음악</b><small>「쉴 만한 물가로」가 잔잔히 흘러요</small></span>
+            <span><b>배경 음악</b><small>「쉴 만한 물가로」, 「예수 사랑하심은」이 번갈아 잔잔히 흘러요</small></span>
             <input type="checkbox" role="switch" checked={bgm} disabled={settings.muted} onChange={(e) => { setBgm(e.target.checked); setBgmState(e.target.checked) }} />
           </label>
           <Toggle k="muted" label="소리 모두 끄기" desc="배경 음악과 효과음 모두" />

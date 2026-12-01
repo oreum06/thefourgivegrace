@@ -1,6 +1,6 @@
 // 음악
 // - 타이틀: 첫 화면 로고와 함께 (public/sfx/title.mp3)
-// - 배경 음악: 들어간 뒤 계속 반복 (public/sfx/bgm.mp3 「쉴 만한 물가로」) — 기본으로 켜짐
+// - 배경 음악: 들어간 뒤 목록을 차례로 반복 (「쉴 만한 물가로」 → 「예수 사랑하심은」) — 기본으로 켜짐
 // 브라우저는 사용자가 한 번 누르기 전에는 소리를 막는 경우가 많아요 → 첫 터치 때 시작
 import { isMuted } from './sfx.js'
 import { store } from './store.js'
@@ -17,13 +17,28 @@ export const bgmEnabled = () => store.get('bgm', true)
 export const isPlaying = () => Object.values(tracks).some((a) => !a.paused && !a.ended)
 export function onMusicChange(f) { listeners.add(f); return () => listeners.delete(f) }
 
+// 배경 음악 목록: 차례로 흐르고 끝나면 처음부터 다시
+export const BGM_LIST = [
+  { src: 'sfx/bgm.mp3', title: '쉴 만한 물가로' },
+  { src: 'sfx/bgm2.mp3', title: '예수 사랑하심은 (자장가)' },
+]
+let bgmIndex = 0
+export const currentBgm = () => BGM_LIST[bgmIndex]
+
 function track(name) {
   if (!tracks[name]) {
-    const a = new Audio(`sfx/${name}.mp3`)
+    const a = new Audio(name === 'bgm' ? BGM_LIST[bgmIndex].src : `sfx/${name}.mp3`)
     a.preload = name === 'title' ? 'auto' : 'none'
-    a.loop = name === 'bgm'
     a.volume = 0
     for (const ev of ['play', 'pause', 'ended']) a.addEventListener(ev, emit)
+    if (name === 'bgm') {
+      // 한 곡이 끝나면 다음 곡으로 (지금 음량 그대로 이어서)
+      a.addEventListener('ended', () => {
+        bgmIndex = (bgmIndex + 1) % BGM_LIST.length
+        a.src = BGM_LIST[bgmIndex].src
+        a.play().catch(() => {})
+      })
+    }
     tracks[name] = a
   }
   return tracks[name]

@@ -9,7 +9,7 @@
 | `public/rooms/madang.webp` | 대화에 첨부된 마당 그림 (집 앞 정원) | 1671×941 | 꽃마당 |
 | `public/rooms/sanchaek.webp` | 대화에 첨부된 산책길 그림 (꽃나무·시냇물·돌다리·꽃수레) | 1927×816 | 산책길 |
 
-## 아바타 10종 (`THE_FOUR 캐릭터 8종.zip`)
+## 아바타 11종 (`THE_FOUR 캐릭터 8종.zip`)
 배경을 자동으로 오려 내(rembg `isnet-anime`) 투명 WebP로 만들었어요. 그림체·비율은 그대로예요.
 | id | 원본 파일 | 임시 이름 |
 |---|---|---|
@@ -24,6 +24,8 @@
 | avatar-09 | 대화에 첨부된 삽살개 그림 (이미 투명 배경) | 삽살개 — 네 발 강아지라 키를 62%로 그려요 (`scale`) |
 
 | avatar-10 | 대화에 첨부된 말티즈 그림 2장 (앉기·달리기, 둘 다 목걸이) | 말티즈 — `public/avatars/maltese/{idle,run}.webp`, 걷기·산책하자=run, 나머지=idle |
+
+| avatar-11 | 대화에 첨부된 도베르만 그림 3장 (앉기·손 인사·달리기, 목걸이) | 도베르만 — `public/avatars/doberman/{idle,wave,run}.webp` |
 
 ### 삽살개 자세 (`sapsal_without_collar.zip`, `sapsal_with_collar.zip`)
 `public/avatars/sapsal/{plain|collar}-{idle|wave|sleep|run|tilt|bow}.webp` — 12장을 모두 같은 틀(1254×1240)로 잘라 자세가 바뀌어도 크기가 그대로예요.
@@ -55,6 +57,7 @@ TODO(owner): 옮겨 적은 글자 한 번 확인 · 더포 원문/이미지 사�
 `public/sfx/bgm.mp3` — 배경 음악 「쉴 만한 물가로」 (128kbps로 다시 저장, 반복 재생)
 `public/voice/*.m4a` — 더포 낭독 (앞표지, 1·2·3쪽). 원본 음성 001=앞표지, 003=1쪽, 001(1)=2쪽, 001(3)=3쪽 (001(2)는 3쪽 다시 녹음 전 버전이라 안 씀). TODO(owner): 4쪽·뒷표지 녹음
 `public/sfx/dog-*.mp3` — 삽살개 소리 (음량 맞춤): letswalk=01_idle(산책하자), wave=02_puppy_mungmung(앞발 인사), sleep=03_sleep(잠들 때), letswalk3=06_play_bow(30초 안에 산책하자 세 번째)
+`public/sfx/bgm2.mp3` — 배경 음악 2번 「예수 사랑하심은」 자장가 연주 (jesus_loves_me_lullaby_instrumental, 1번 곡과 음량 맞춤). 배경 음악은 1번 → 2번 → 처음으로 반복
 `public/sfx/fire.mp3` — 안방 벽난로를 누를 때 장작 타는 소리 (음량 키우고 끝을 부드럽게)
 `public/sfx/stream.mp3` — 산책길 시냇물을 누를 때 나는 소리 (작게 녹음돼 있어 음량을 키우고 앞뒤를 부드럽게)
 `public/sfx/cat-*.mp3` — 새벽빛 우리집(pocket-chapel)에서 쓰던 고양이 소리 그대로.

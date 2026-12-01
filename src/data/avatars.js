@@ -1,4 +1,4 @@
-// 아바타 10종 (8종 + 삽살개 + 말티즈) (사용자 제공 원본에서 배경만 투명하게 오려 냄 — 그림은 그대로)
+// 아바타 11종 (8종 + 삽살개 + 말티즈 + 도베르만) (사용자 제공 원본에서 배경만 투명하게 오려 냄 — 그림은 그대로)
 // 이름은 원본 파일 이름에서 가져온 임시 이름이에요. TODO(owner): 최종 이름 확정
 export const AVATARS = [
   { id: 'avatar-01', name: '꽃무늬 카디건', src: 'avatars/avatar-01.webp' },
@@ -14,6 +14,8 @@ export const AVATARS = [
   { id: 'avatar-09', name: '삽살개', src: 'avatars/avatar-09.webp', scale: 0.67, dog: 'sapsal' },
   // 말티즈: 앉기·달리기 두 자세 (둘 다 목걸이를 하고 있어요)
   { id: 'avatar-10', name: '말티즈', src: 'avatars/avatar-10.webp', scale: 0.67, dog: 'maltese' },
+  // 도베르만: 앉기·손 인사·달리기 세 자세 (목걸이)
+  { id: 'avatar-11', name: '도베르만', src: 'avatars/avatar-11.webp', scale: 0.67, dog: 'doberman' },
 ]
 export const AVATAR_IDS = AVATARS.map((a) => a.id)
 // 강아지 자세 그림 (강아지마다 가진 그림이 달라요). 자세: idle, wave, sleep, run, tilt, bow
@@ -23,6 +25,8 @@ const DOG_KITS = {
   sapsal: (pose, collar) => `avatars/sapsal/${collar ? 'collar' : 'plain'}-${DOG_POSES.includes(pose) ? pose : 'idle'}.webp`,
   // 말티즈: 걷기·산책하자는 달리는 그림, 나머지는 앉은 그림
   maltese: (pose) => `avatars/maltese/${pose === 'run' || pose === 'bow' ? 'run' : 'idle'}.webp`,
+  // 도베르만: 인사는 손 흔드는 그림, 걷기·산책하자는 달리는 그림, 나머지는 앉은 그림
+  doberman: (pose) => `avatars/doberman/${pose === 'wave' ? 'wave' : pose === 'run' || pose === 'bow' ? 'run' : 'idle'}.webp`,
 }
 const kitOf = (id) => AVATARS.find((a) => a.id === id)?.dog
 export const isDog = (id) => !!kitOf(id)
