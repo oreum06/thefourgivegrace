@@ -9,7 +9,7 @@
 | `public/rooms/madang.webp` | 대화에 첨부된 마당 그림 (집 앞 정원) | 1671×941 | 꽃마당 |
 | `public/rooms/sanchaek.webp` | 대화에 첨부된 산책길 그림 (꽃나무·시냇물·돌다리·꽃수레) | 1927×816 | 산책길 |
 
-## 아바타 9종 (`THE_FOUR 캐릭터 8종.zip`)
+## 아바타 10종 (`THE_FOUR 캐릭터 8종.zip`)
 배경을 자동으로 오려 내(rembg `isnet-anime`) 투명 WebP로 만들었어요. 그림체·비율은 그대로예요.
 | id | 원본 파일 | 임시 이름 |
 |---|---|---|
@@ -22,6 +22,8 @@
 | avatar-07 | 07_꿈꾸는_야구_소녀와_봄날_풍경.png | 야구 소녀 |
 | avatar-08 | 08_꿈결_같은_봄_시골_소녀.png | 봄 시골 소녀 |
 | avatar-09 | 대화에 첨부된 삽살개 그림 (이미 투명 배경) | 삽살개 — 네 발 강아지라 키를 62%로 그려요 (`scale`) |
+
+| avatar-10 | 대화에 첨부된 말티즈 그림 2장 (앉기·달리기, 둘 다 목걸이) | 말티즈 — `public/avatars/maltese/{idle,run}.webp`, 걷기·산책하자=run, 나머지=idle |
 
 ### 삽살개 자세 (`sapsal_without_collar.zip`, `sapsal_with_collar.zip`)
 `public/avatars/sapsal/{plain|collar}-{idle|wave|sleep|run|tilt|bow}.webp` — 12장을 모두 같은 틀(1254×1240)로 잘라 자세가 바뀌어도 크기가 그대로예요.

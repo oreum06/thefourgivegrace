@@ -43,6 +43,6 @@ test('더포: 앞표지 → 내지 → 뒷표지, 공개 승인된 것만', () =
   assert.equal(BOOK_PAGES.filter((p) => p.type === 'interior').length, 4)
   assert.ok(BOOK_PAGES.every((p) => p.altText && p.accessibleText))
   assert.equal(CONTENT.length, 5)
-  assert.ok(AVATARS.length === 9 && AVATARS.some((a) => a.name === "삽살개"))
+  assert.ok(AVATARS.length === 10 && ["삽살개", "말티즈"].every((n) => AVATARS.some((a) => a.name === n && a.dog)))
   assert.ok(CONTENT.every((c) => c.status === 'published' && c.rightsCleared))
 })

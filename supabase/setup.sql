@@ -15,7 +15,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   nickname text not null check (char_length(nickname) between 2 and 12),
-  avatar_id text not null check (avatar_id in ('avatar-01','avatar-02','avatar-03','avatar-04','avatar-05','avatar-06','avatar-07','avatar-08','avatar-09')),
+  avatar_id text not null check (avatar_id in ('avatar-01','avatar-02','avatar-03','avatar-04','avatar-05','avatar-06','avatar-07','avatar-08','avatar-09','avatar-10')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -23,7 +23,7 @@ create table if not exists public.profiles (
 -- 아바타가 늘어나면 여기 목록만 고치고 이 파일을 다시 실행하면 돼요 (이미 만든 프로젝트에도 적용)
 alter table public.profiles drop constraint if exists profiles_avatar_id_check;
 alter table public.profiles add constraint profiles_avatar_id_check
-  check (avatar_id in ('avatar-01','avatar-02','avatar-03','avatar-04','avatar-05','avatar-06','avatar-07','avatar-08','avatar-09'));
+  check (avatar_id in ('avatar-01','avatar-02','avatar-03','avatar-04','avatar-05','avatar-06','avatar-07','avatar-08','avatar-09','avatar-10'));
 
 create table if not exists public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -192,7 +192,7 @@ begin
      or v_low ~ '(운영자|관리자|admin|시발|씨발|병신|좆|섹스)' then
     raise exception 'INVALID_NICKNAME';
   end if;
-  if p_avatar not in ('avatar-01','avatar-02','avatar-03','avatar-04','avatar-05','avatar-06','avatar-07','avatar-08','avatar-09') then
+  if p_avatar not in ('avatar-01','avatar-02','avatar-03','avatar-04','avatar-05','avatar-06','avatar-07','avatar-08','avatar-09','avatar-10') then
     raise exception 'INVALID_INPUT';
   end if;
   insert into public.profiles (id, nickname, avatar_id) values (v_uid, v_nick, p_avatar)

@@ -1,4 +1,4 @@
-// 아바타 9종 (8종 + 삽살개) (사용자 제공 원본에서 배경만 투명하게 오려 냄 — 그림은 그대로)
+// 아바타 10종 (8종 + 삽살개 + 말티즈) (사용자 제공 원본에서 배경만 투명하게 오려 냄 — 그림은 그대로)
 // 이름은 원본 파일 이름에서 가져온 임시 이름이에요. TODO(owner): 최종 이름 확정
 export const AVATARS = [
   { id: 'avatar-01', name: '꽃무늬 카디건', src: 'avatars/avatar-01.webp' },
@@ -11,11 +11,21 @@ export const AVATARS = [
   { id: 'avatar-08', name: '봄 시골 소녀', src: 'avatars/avatar-08.webp' },
   // 삽살개: 네 발 강아지라 서 있는 친구들보다 작게 (scale: 키 비율)
   // 자세 6가지 × 목줄(collar) 있음/없음 — 산책할 때 목줄 버전
-  { id: 'avatar-09', name: '삽살개', src: 'avatars/avatar-09.webp', scale: 0.67, dog: true },
+  { id: 'avatar-09', name: '삽살개', src: 'avatars/avatar-09.webp', scale: 0.67, dog: 'sapsal' },
+  // 말티즈: 앉기·달리기 두 자세 (둘 다 목걸이를 하고 있어요)
+  { id: 'avatar-10', name: '말티즈', src: 'avatars/avatar-10.webp', scale: 0.67, dog: 'maltese' },
 ]
 export const AVATAR_IDS = AVATARS.map((a) => a.id)
+// 강아지 자세 그림 (강아지마다 가진 그림이 달라요). 자세: idle, wave, sleep, run, tilt, bow
 const DOG_POSES = ['idle', 'wave', 'sleep', 'run', 'tilt', 'bow']
-export const dogPose = (pose, collar) => `avatars/sapsal/${collar ? 'collar' : 'plain'}-${DOG_POSES.includes(pose) ? pose : 'idle'}.webp`
-export const DOG_IMAGES = DOG_POSES.flatMap((p) => [dogPose(p, false), dogPose(p, true)])
-export const isDog = (id) => !!AVATARS.find((a) => a.id === id)?.dog
+const DOG_KITS = {
+  // 삽살개: 자세 6가지 × 목걸이 있음/없음 (산책할 때 목걸이 버전)
+  sapsal: (pose, collar) => `avatars/sapsal/${collar ? 'collar' : 'plain'}-${DOG_POSES.includes(pose) ? pose : 'idle'}.webp`,
+  // 말티즈: 걷기·산책하자는 달리는 그림, 나머지는 앉은 그림
+  maltese: (pose) => `avatars/maltese/${pose === 'run' || pose === 'bow' ? 'run' : 'idle'}.webp`,
+}
+const kitOf = (id) => AVATARS.find((a) => a.id === id)?.dog
+export const isDog = (id) => !!kitOf(id)
+export const dogPose = (avatarId, pose, collar) => (DOG_KITS[kitOf(avatarId)] || DOG_KITS.sapsal)(pose, collar)
+export const DOG_IMAGES = [...new Set(AVATARS.filter((a) => a.dog).flatMap((a) => DOG_POSES.flatMap((p) => [dogPose(a.id, p, false), dogPose(a.id, p, true)])))]
 export const avatarById = (id) => AVATARS.find((a) => a.id === id) || AVATARS[0]

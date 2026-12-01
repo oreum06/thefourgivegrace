@@ -9,7 +9,7 @@ import { BookViewer, StoryPage, TheFourList } from './components/TheFour.jsx'
 import { AdminPage, ChatInput, ChatSheet, MePage, PeerMenu, RoomPicker, Sheet } from './components/Panels.jsx'
 import { CONFIG } from './config.js'
 import { roomById, walkable } from './data/rooms.js'
-import { AVATAR_IDS, DOG_IMAGES, avatarById, isDog } from './data/avatars.js'
+import { AVATAR_IDS, DOG_IMAGES, avatarById, dogPose, isDog } from './data/avatars.js'
 import { backend } from './lib/backend.js'
 import { joinRoom } from './lib/realtime.js'
 import { store } from './lib/store.js'
@@ -695,7 +695,7 @@ function World({ path, go, profile, setProfile, settings, setSettings, toast, gu
               <div className="pair" aria-hidden>
                 <img src={avatarById(peers[walkAsk.from]?.avatar).src} alt="" />
                 <span className="rope">〰️</span>
-                <img className="dog" src="avatars/sapsal/collar-bow.webp" alt="" />
+                <img className="dog" src={dogPose(profile.avatar, 'bow', true)} alt="" />
               </div>
               <p><b>{walkAsk.nickname}</b>님이 함께 산책하자고 해요!</p>
               <p className="small muted">같이 가면 목줄을 하고 {walkAsk.nickname}님을 따라다녀요. 언제든 '산책 그만하기'를 누를 수 있어요.</p>
